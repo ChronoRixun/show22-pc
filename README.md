@@ -1,0 +1,50 @@
+# MLB The Show 22 on PC
+
+**0.1.0 tech demo.** Play offline Exhibition in MLB The Show 22 (PS4, CUSA29733, version 1.00) on Windows PC. Diamond Dynasty is next.
+
+The game runs on the native PS4 runtime used by Show 20 and Show 21, with a Vulkan renderer. This repository contains the engine patches, scripts and port notes. Game files are neither included nor provided.
+
+## Set up with the launcher
+
+1. Have your own legally obtained disc dump of MLB The Show 22 for PS4, title ID `CUSA29733`, base version 1.00, unpacked to a folder.
+2. In a version of [The Show PC Launcher](https://github.com/ChronoRixun/show-pc-launcher) that offers Show 22, open the Show 22 tile and use folder setup. Select the folder containing `eboot.bin`, `PS4/`, `sce_module/` and `sce_sys/`.
+3. Finish setup, start the game from the launcher, and choose **Play Now → Exhibition**.
+
+## Known limits
+
+- Offline Exhibition is the only mode in this demo. Diamond Dynasty and online play are unavailable.
+- The first run compiles shaders, so loading can take longer. A rare game-heap failure was seen during slowed runs with an empty shader cache. See [port notes](docs/NOTES.md).
+- The NVIDIA GeForce RTX 5070 (driver 621.40) reached live pitches in the attract game with both cold and warm shader caches. Other GPUs and full Exhibition games are unverified in the available test records.
+- Game updates beyond 1.00 are unsupported.
+
+## Build the engine
+
+Use Windows 10 or 11 (64-bit), a Vulkan 1.3 GPU, Git and [MSYS2](https://www.msys2.org) with the CLANG64 toolchain. Install the packages listed under **Build** in the [pinned engine README](https://github.com/ChronoRixun/show24-pc/blob/f27ab5fc7a0e8a1f8b6026a00ca6161cfba7f090/README.md#build).
+
+From the repository root in the **MSYS2 CLANG64** shell:
+
+```bash
+bash engine/build.sh
+```
+
+The script checks the revision in `engine/BASE`, applies `engine/patches/` in order and builds `engine/work/mlb_pc/out/bb-probe.exe`. To start that build directly with your game folder:
+
+```bash
+bash play/show22.sh /c/Games/CUSA29733
+```
+
+The direct start stores saves and shader caches in `play/data/`.
+
+## Repository layout
+
+- `engine/BASE` pins the engine source and tag.
+- `engine/patches/` contains patches 0001–0015 from Show 20, the Show 21 graphics prerequisite (0016), and the Show 22 changes (0017–0018).
+- `engine/build.sh` fetches, patches and builds the engine.
+- `play/show22.sh` starts a local build from an unpacked game folder.
+- `docs/NOTES.md` describes the Show 22 changes and the open cold-cache issue.
+
+## Credits and licence
+
+ChronoRixun maintains the port. The engine builds on [bloodborne_pc](https://github.com/deadinside28/bloodborne_pc), Supermedo's Windows port and launcher work, and [shadPS4](https://github.com/shadps4-emu/shadPS4) for the Vulkan renderer and shader recompiler. See [LEGAL.md](LEGAL.md) for third-party credits and the disclaimer.
+
+The scripts and documentation are under the [MIT licence](LICENSE). The engine patches are under [GPL-2.0-or-later](LICENSE-GPL-2.0), the licence of the pinned engine. The fetched engine and its dependencies retain their own licence and copyright notices.

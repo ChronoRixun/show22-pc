@@ -1,0 +1,126 @@
+From 094c73f532f51b5db505716b5d79221f59003260 Mon Sep 17 00:00:00 2001
+From: ChronoRixun <174843372+ChronoRixun@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 14:59:51 -0600
+Subject: [PATCH 18/18] Show 22: keep one descriptor layout across shader
+ permutations that read the flatbuf (recorded before dead-code elimination)
+
+---
+ .../passes/flatten_extended_userdata_pass.cpp   |  7 +++++++
+ .../ir/passes/shader_info_collection_pass.cpp   | 17 ++++++++++-------
+ .../renderer_vulkan/vk_pipeline_cache.cpp       |  8 ++++++--
+ .../vk_pipeline_serialization.cpp               |  4 +++-
+ gpu/shim/core/show23_gfx.h                      |  2 ++
+ 5 files changed, 28 insertions(+), 10 deletions(-)
+
+diff --git a/gpu/shadps4/shader_recompiler/ir/passes/flatten_extended_userdata_pass.cpp b/gpu/shadps4/shader_recompiler/ir/passes/flatten_extended_userdata_pass.cpp
+index b7bfaf6..2a385ec 100644
+--- a/gpu/shadps4/shader_recompiler/ir/passes/flatten_extended_userdata_pass.cpp
++++ b/gpu/shadps4/shader_recompiler/ir/passes/flatten_extended_userdata_pass.cpp
+@@ -16,6 +16,7 @@
+ #include "common/path_util.h"
+ #include "common/signal_context.h"
+ #include "core/emulator_settings.h"
++#include "core/show23_gfx.h"
+ #include "core/signals.h"
+ #include "shader_recompiler/info.h"
+ #include "shader_recompiler/ir/ir_emitter.h"
+@@ -958,6 +959,12 @@ void FlattenExtendedUserdataPass(IR::Program& program) {
+         IR::Inst* original = pass_info.DeduplicateInstruction(readconst);
+         if (readconst->GetOpcode() == IR::Opcode::ReadConst) {
+             readconst->SetFlags(original->Flags<u32>()); // with ReadConstWindowFlag
++            // Show 22 shares one layout across permutations. Record descriptor needs
++            // here, before a depth-only permutation can lose every read to DCE.
++            if (Show23Gfx::g_show22) {
++                program.info.has_readconst = true;
++                program.info.uses_dma |= readconst->Flags<u32>() == 0;
++            }
+             continue;
+         }
+         SetFlatbufOffset(readconst, GetFlatbufOffset(original));
+diff --git a/gpu/shadps4/shader_recompiler/ir/passes/shader_info_collection_pass.cpp b/gpu/shadps4/shader_recompiler/ir/passes/shader_info_collection_pass.cpp
+index 68414ef..63dbd95 100644
+--- a/gpu/shadps4/shader_recompiler/ir/passes/shader_info_collection_pass.cpp
++++ b/gpu/shadps4/shader_recompiler/ir/passes/shader_info_collection_pass.cpp
+@@ -147,13 +147,7 @@ void Visit(Info& info, const IR::Inst& inst) {
+         info.uses_shader_clock = true;
+         break;
+     case IR::Opcode::ReadConst:
+-        if (!info.has_readconst) {
+-            info.buffers.push_back({
+-                .used_types = IR::Type::U32,
+-                .buffer_type = BufferType::Flatbuf,
+-            });
+-            info.has_readconst = true;
+-        }
++        info.has_readconst = true;
+         if (inst.Flags<u32>() == 0) {
+             info.readconst_types |= Info::ReadConstType::Immediate;
+             info.readconst_types |= Info::ReadConstType::Dynamic;
+@@ -179,6 +173,15 @@ void CollectShaderInfoPass(IR::Program& program, const Profile& profile) {
+         }
+     }
+ 
++    // Show 22 also records reads before DCE in FlattenExtendedUserdataPass.
++    // Append once, after ordinary buffers and before any DMA descriptors.
++    if (info.has_readconst) {
++        info.buffers.push_back({
++            .used_types = IR::Type::U32,
++            .buffer_type = BufferType::Flatbuf,
++        });
++    }
++
+     // bbport: workgroups that share nothing between their threads may run as smaller ones.
+     if (info.sw_stage == SwStage::Compute && profile.split_large_workgroups) {
+         bool shares = info.shared_types != IR::Type::Void || info.shared_memory_scratch_size != 0 ||
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_pipeline_cache.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_pipeline_cache.cpp
+index 08571e3..e73e428 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_pipeline_cache.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_pipeline_cache.cpp
+@@ -418,10 +418,14 @@ PipelineCache::PipelineCache(const Instance& instance_, Scheduler& scheduler_,
+     std::vector<char> initial_data;
+     if (EmulatorSettings.IsPipelineCacheEnabled()) {
+         auto& db = Storage::DataBase::Instance();
+-        db.SetDeviceTag(fmt::format("{:04x}-{:04x}{}{}", instance.GetVendorID(), instance.GetDeviceID(),
++        // Keep Show 22's old keys, metadata and binaries together for rollback.
++        const char* flatbuf_tag = Show23Gfx::g_show22
++            ? (EmulatorSettings.IsDirectMemoryAccessEnabled() ? "-flatbuf2-dma" : "-flatbuf2")
++            : "";
++        db.SetDeviceTag(fmt::format("{:04x}-{:04x}{}{}{}", instance.GetVendorID(), instance.GetDeviceID(),
+                                     Show23Gfx::g_show20_lod_subgroups ? "-lod2-wave" :
+                                     Show23Gfx::g_show20_lod_feedback ? "-lod2" : "",
+-                                    Show23Gfx::g_show20_lod_vertex_stores ? "-vs" : ""));
++                                    Show23Gfx::g_show20_lod_vertex_stores ? "-vs" : "", flatbuf_tag));
+         db.Open();
+         // Not warm until StartWarmUp has run and finished: nothing may select pipelines before.
+         warm_done.store(false, std::memory_order_release);
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_pipeline_serialization.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_pipeline_serialization.cpp
+index 2fad575..47dc2ac 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_pipeline_serialization.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_pipeline_serialization.cpp
+@@ -59,7 +59,9 @@ static u32 Show23GfxFlags(const Shader::Info& info) {
+     return flags;
+ }
+ static u32 BinaryVersionFor(const Shader::Info& info) {
+-    return BinaryVersionFor(info.pgm_hash) | Show23GfxFlags(info);
++    // A new binding also shifts the starting bindings of subsequent stages.
++    return BinaryVersionFor(info.pgm_hash) | Show23GfxFlags(info) |
++           (Show23Gfx::g_show22 ? Show23Gfx::CacheShow22FlatbufFlag : 0u);
+ }
+ /// Give changed SPIR-V its own cache name so both versions survive a rollback.
+ static std::string ShaderBinaryName(u64 pgm_hash, size_t perm_idx, const char* operation) {
+diff --git a/gpu/shim/core/show23_gfx.h b/gpu/shim/core/show23_gfx.h
+index 491eb5d..8f3eb4f 100644
+--- a/gpu/shim/core/show23_gfx.h
++++ b/gpu/shim/core/show23_gfx.h
+@@ -123,6 +123,8 @@ inline constexpr u32 CacheTableFlag = 0x20000000u;
+ inline constexpr u32 CacheXfbFlag = 0x10000000u;
+ inline constexpr u32 CacheAtomicCasFlag = 0x08000000u;
+ inline constexpr u32 CacheSkinningMorphFlag = 0x04000000u;
++// 0x02000000 was the old Show 22 shader-pair list.
++inline constexpr u32 CacheShow22FlatbufFlag = 0x01000000u;
+ inline constexpr u32 CacheFlagMask = 0xff000000u;
+ 
+ } // namespace Show23Gfx
+-- 
+2.50.1.windows.1
+

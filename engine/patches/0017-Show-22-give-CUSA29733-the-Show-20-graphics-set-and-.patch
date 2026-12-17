@@ -1,0 +1,83 @@
+From 13c031f545f88da92dc0dc7a82b23728706b4082 Mon Sep 17 00:00:00 2001
+From: ChronoRixun <174843372+ChronoRixun@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 04:17:59 -0600
+Subject: [PATCH 17/18] Show 22: give CUSA29733 the Show 20 graphics set and
+ fold its cube-probe reduction (cs 32dc22e7ebcbc521)
+
+---
+ gpu/shadps4/shader_recompiler/runtime_info.h |  5 ++++-
+ gpu/shim/core/show23_gfx.h                   | 15 +++++++++------
+ 2 files changed, 13 insertions(+), 7 deletions(-)
+
+diff --git a/gpu/shadps4/shader_recompiler/runtime_info.h b/gpu/shadps4/shader_recompiler/runtime_info.h
+index 355f62d..58492d9 100644
+--- a/gpu/shadps4/shader_recompiler/runtime_info.h
++++ b/gpu/shadps4/shader_recompiler/runtime_info.h
+@@ -283,10 +283,13 @@ inline constexpr u64 CubeProbeReductionHash = 0xe5a9a36c;
+ // invocations and the device is lost at the first lineup intro.
+ inline constexpr u64 Show20CubeProbeReductionHash = 0xff967f5f548c251full;
+ inline constexpr u64 Show20UpdateCubeProbeReductionHash = 0xc896b96f548c251full;
++// MLB The Show 22 (CUSA29733): last compute dispatch reached before the same device loss at the
++// first lineup intro (1x1x1, writes the 0xf0-byte probe result read back on the side queue).
++inline constexpr u64 Show22CubeProbeReductionHash = 0x32dc22e7ebcbc521ull;
+ 
+ inline constexpr bool IsCubeProbeReduction(u64 hash) {
+     return hash == CubeProbeReductionHash || hash == Show20CubeProbeReductionHash ||
+-           hash == Show20UpdateCubeProbeReductionHash;
++           hash == Show20UpdateCubeProbeReductionHash || hash == Show22CubeProbeReductionHash;
+ }
+ 
+ inline bool FoldCubeProbe(u64 hash, const HwComputeRuntimeInfo& cs) {
+diff --git a/gpu/shim/core/show23_gfx.h b/gpu/shim/core/show23_gfx.h
+index c2cd956..491eb5d 100644
+--- a/gpu/shim/core/show23_gfx.h
++++ b/gpu/shim/core/show23_gfx.h
+@@ -2,8 +2,9 @@
+ // show23-gfx: graphics fixes for MLB The Show 23 (CUSA35521), ported from the show23-pc emulator
+ // fork (commits 0bded361, e6129e40, e0ba17a9). Everything here is off unless the title id given
+ // to bbgpu_init is CUSA35521, CUSA17357 (MLB The Show 20, which has the same 8,160-face cube
+-// array and the same surface compute pattern, but no 1088-entry texture tables) or CUSA25016
+-// (MLB The Show 21, given Show 20's set until its own shaders are measured), so Show 24 and
++// array and the same surface compute pattern, but no 1088-entry texture tables), CUSA25016
++// (MLB The Show 21) or CUSA29733 (MLB The Show 22), both given Show 20's set until their own
++// shaders are measured, so Show 24 and
+ // other titles keep their behaviour. Configure runs once, before the Vulkan device exists and
+ // before any shader is compiled.
+ //
+@@ -21,9 +22,10 @@
+ 
+ namespace Show23Gfx {
+ 
+-inline bool g_title{};          // the title is CUSA35521, CUSA17357 or CUSA25016 and BB_SHOW23_GFX is not 0
++inline bool g_title{};          // the title is CUSA35521, CUSA17357, CUSA25016 or CUSA29733 and BB_SHOW23_GFX is not 0
+ inline bool g_show20{};         // the title is CUSA17357
+ inline bool g_show21{};         // the title is CUSA25016 (MLB The Show 21): treated like Show 20 until its shaders are measured
++inline bool g_show22{};         // the title is CUSA29733 (MLB The Show 22): treated like Show 20 until its shaders are measured
+ // Set once during device setup, before shader compilation or cache warm-up.
+ inline bool g_show20_lod_feedback{};
+ inline bool g_show20_lod_subgroups{};
+@@ -59,17 +61,18 @@ inline bool EnvOff(const char* name) {
+ inline void Configure(const char* serial) {
+     g_show20 = serial && std::strcmp(serial, "CUSA17357") == 0;
+     g_show21 = serial && std::strcmp(serial, "CUSA25016") == 0;
+-    g_title = serial && (std::strcmp(serial, "CUSA35521") == 0 || g_show20 || g_show21) &&
++    g_show22 = serial && std::strcmp(serial, "CUSA29733") == 0;
++    g_title = serial && (std::strcmp(serial, "CUSA35521") == 0 || g_show20 || g_show21 || g_show22) &&
+               !EnvOff("BB_SHOW23_GFX");
+     g_deep_arrays = g_title && !EnvOff("BB_SHOW23_DEEP_ARRAYS");
+-    g_large_tables = g_title && !g_show20 && !g_show21 && !EnvOff("BB_SHOW23_TABLE1088");
++    g_large_tables = g_title && !g_show20 && !g_show21 && !g_show22 && !EnvOff("BB_SHOW23_TABLE1088");
+     g_xfb_requested = g_title && !EnvOff("BB_SHOW23_XFB");
+     g_surface_zero = g_title && !EnvOff("BB_SHOW23_SURFACE_ZERO");
+     g_atomic_cas = g_title && !EnvOff("BB_SHOW23_ATOMIC_CAS");
+     if (g_title) {
+         std::printf("%s graphics: deep arrays %s, texture tables %s, position declaration %s, "
+                     "surface stream zeroing %s\n",
+-                    g_show20 ? "Show 20" : g_show21 ? "Show 21" : "Show 23", g_deep_arrays ? "as volumes" : "off", g_large_tables ? "1088 entries" : "off",
++                    g_show20 ? "Show 20" : g_show21 ? "Show 21" : g_show22 ? "Show 22" : "Show 23", g_deep_arrays ? "as volumes" : "off", g_large_tables ? "1088 entries" : "off",
+                     g_xfb_requested ? "requested" : "off", g_surface_zero ? "on" : "off");
+     }
+ }
+-- 
+2.50.1.windows.1
+
