@@ -38,7 +38,7 @@ The direct start stores saves and shader caches in `play/data/`.
 ## Repository layout
 
 - `engine/BASE` pins the engine source and tag.
-- `engine/patches/` contains patches 0001–0015 from Show 20, the Show 21 graphics prerequisite (0016), and the Show 22 changes (0017–0018).
+- `engine/patches/` contains patches 0001–0015 from Show 20, the Show 21 graphics prerequisite (0016), the Show 22 changes (0017–0018), and the shared game-title fix (0019).
 - `engine/build.sh` fetches, patches and builds the engine.
 - `play/show22.sh` starts a local build from an unpacked game folder.
 - `docs/NOTES.md` describes the Show 22 changes and the open cold-cache issue.
