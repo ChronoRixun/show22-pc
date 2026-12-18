@@ -1,0 +1,73 @@
+From d8443a070b3fa1f371e0af5c915d1c139ff6e576 Mon Sep 17 00:00:00 2001
+From: ChronoRixun <174843372+ChronoRixun@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 21:59:46 -0600
+Subject: [PATCH] Show 22: +128 MiB for the PersistentDF heap's direct part
+ (688->816 MiB) so the lineup load does not fail on fragmentation;
+ BB_CPU_PATCH=sse4a diagnosis mode
+
+---
+ src/cpu_patch.c |  2 ++
+ src/probe.c     | 20 ++++++++++++++++++++
+ 2 files changed, 22 insertions(+)
+
+diff --git a/src/cpu_patch.c b/src/cpu_patch.c
+index b5f05b6..03669c5 100644
+--- a/src/cpu_patch.c
++++ b/src/cpu_patch.c
+@@ -544,6 +544,8 @@ void cpu_patch_image(unsigned char *base, uint64_t size, const uint64_t (*ranges
+     const unsigned missing=host_missing();
+     need=mode && !strcmp(mode,"all") ? NEED_ALL : missing;
+     if (mode && !strcmp(mode,"all")) printf("CPU: BB_CPU_PATCH=all: rewriting BMI1, LZCNT, MOVBE and SSE4a instructions\n");
++    /* Diagnosis: rewrite only what an Intel CPU lacks (SSE4a), also on AMD, to reproduce Intel runs. */
++    if (mode && !strcmp(mode,"sse4a")) { need=NEED_SSE4A; printf("CPU: BB_CPU_PATCH=sse4a: rewriting SSE4a instructions only\n"); }
+     report_unsupported();
+     image=base; image_size=size;
+     ZydisDecoderInit(&decoder,ZYDIS_MACHINE_MODE_LONG_64,ZYDIS_STACK_WIDTH_64);
+diff --git a/src/probe.c b/src/probe.c
+index 6cd7b48..fd9cb35 100644
+--- a/src/probe.c
++++ b/src/probe.c
+@@ -1550,6 +1550,7 @@ int main(int argc, char **argv) {
+         runtime_content_configure(values);
+     }
+     const char *show20_update=getenv("BB_SHOW20_UPDATE_DIR");
++    int show22_heap=0;
+     const int has_show20_update=show20_update && *show20_update;
+     if (has_show20_update && !app0) fail("Show 20 update requires --app0 pointing to CUSA17357 01.00");
+     if (app0) {
+@@ -1575,6 +1576,12 @@ int main(int argc, char **argv) {
+         sfo_value(sfo,"TITLE_ID",serial,sizeof(serial),NULL);
+         sfo_value(sfo,"TITLE",title,sizeof(title),NULL);
+         sfo_value(sfo,"APP_VER",version,sizeof(version),NULL);
++        const char *heap_env=getenv("BB_SHOW22_HEAP_128");
++        /* Show 22's PersistentDF heap (688 MiB direct + 312 MiB flexible) fragments until a 33.7 MB
++         * request at the lineup load fails (AF1, every time on an i7-14700F, rarely on PC A). +128 MiB
++         * direct by default for CUSA29733 01.00; BB_SHOW22_HEAP_128=0 keeps the original size. */
++        show22_heap=!strcmp(serial,"CUSA29733") && !strcmp(version,"01.00") &&
++                    !(heap_env && !strcmp(heap_env,"0"));
+         if (has_show20_update && (strcmp(serial,"CUSA17357") || strcmp(version,"01.08")))
+             fail("Show 20 update must be CUSA17357 01.08");
+         if (has_show20_update) {
+@@ -1813,6 +1820,19 @@ int main(int argc, char **argv) {
+         uint64_t image_end=0;
+         for (uint64_t s=0;s<ns;++s) if (segments[s].address+segments[s].size>image_end) image_end=segments[s].address+segments[s].size;
+         install_game_callbacks(segments, ns, image_end);
++        if (show22_heap) {
++            const int64_t a=find_unique_pattern(image_end,
++                "ba0000002bb9000020004889c631db31ff4531c0e8f863660185c075294c8b45"
++                "d0488d7dc8be0000002b41b900002000ba3300000031c931dbe8f3636601");
++            const int64_t b=find_unique_pattern(image_end,
++                "488d0db7557501be0000002bba0400000041b801000000c5f857c04531c948"
++                "c705aa8dfa010000002bc5fc110424c744242001000000e84820faff");
++            if (a!=0x76090f || b!=a+0x5e)
++                fail("Show 22 heap patch requested but image mismatch");
++            /* 688 -> 816 MiB for allocation, map, pool init and saved size. */
++            image[a+4]=image[a+0x29]=image[b+0xb]=image[b+0x28]=0x33;
++            printf("Show 22 persistent direct memory increased to 816 MiB\n");
++        }
+         patch_eop_tick_wait(image_end);
+         patch_job_sleep(image_end);
+         patch_job_lock_wait(image_end);
+-- 
+2.50.1.windows.1
+

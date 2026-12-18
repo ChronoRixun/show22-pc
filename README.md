@@ -13,8 +13,8 @@ The game runs on the native PS4 runtime used by Show 20 and Show 21, with a Vulk
 ## Known limits
 
 - Offline Exhibition is the only mode in this demo. Diamond Dynasty and online play are unavailable.
-- The first run compiles shaders, so loading can take longer. A rare game-heap failure was seen during slowed runs with an empty shader cache. See [port notes](docs/NOTES.md).
-- The NVIDIA GeForce RTX 5070 (driver 621.40) reached live pitches in the attract game with both cold and warm shader caches. Other GPUs and full Exhibition games are unverified in the available test records.
+- The first run compiles shaders, so the first loads take longer.
+- Tested with complete CPU-vs-CPU Exhibition games, from an empty and from a filled shader cache, on two PCs: AMD Ryzen 7 5700X with an NVIDIA GeForce RTX 5070 12 GB, and Intel Core i7-14700F with an NVIDIA GeForce RTX 5060 Ti 8 GB (median 51–60 FPS at 1280x720). Other GPUs are untested.
 - Game updates beyond 1.00 are unsupported.
 
 ## Build the engine
@@ -38,7 +38,7 @@ The direct start stores saves and shader caches in `play/data/`.
 ## Repository layout
 
 - `engine/BASE` pins the engine source and tag.
-- `engine/patches/` contains patches 0001–0015 from Show 20, the Show 21 graphics prerequisite (0016), the Show 22 changes (0017–0018), and the shared game-title fix (0019).
+- `engine/patches/` contains patches 0001–0015 from Show 20, the Show 21 graphics prerequisite (0016), the Show 22 changes (0017–0018), the shared game-title fix (0019), and Show 22's persistent heap size (0020).
 - `engine/build.sh` fetches, patches and builds the engine.
 - `play/show22.sh` starts a local build from an unpacked game folder.
 - `docs/NOTES.md` describes the Show 22 changes and the open cold-cache issue.
