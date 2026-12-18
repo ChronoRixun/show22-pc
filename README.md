@@ -10,6 +10,10 @@ The game runs on the native PS4 runtime used by Show 20 and Show 21, with a Vulk
 2. In a version of [The Show PC Launcher](https://github.com/ChronoRixun/show-pc-launcher) that offers Show 22, open the Show 22 tile and use folder setup. Select the folder containing `eboot.bin`, `PS4/`, `sce_module/` and `sce_sys/`.
 3. Finish setup, start the game from the launcher, and choose **Play Now → Exhibition**.
 
+The 0.1.0 launcher set includes the local server part from [show20-pc](https://github.com/ChronoRixun/show20-pc)
+(the shared Diamond Dynasty server scripts). Show 22 does not use it: the game runs offline.
+Press **OK** when the main menu shows "NETWORK ERROR: The Online features of MLB The Show are disabled".
+
 ## Known limits
 
 - Offline Exhibition is the only mode in this demo. Diamond Dynasty and online play are unavailable.
