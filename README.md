@@ -18,7 +18,7 @@ Press **OK** when the main menu shows "NETWORK ERROR: The Online features of MLB
 
 - Offline Exhibition is the only mode in this demo. Diamond Dynasty and online play are unavailable.
 - The first run compiles shaders, so the first loads take longer.
-- Tested with complete CPU-vs-CPU Exhibition games, from an empty and from a filled shader cache, on two PCs: AMD Ryzen 7 5700X with an NVIDIA GeForce RTX 5070 12 GB, and Intel Core i7-14700F with an NVIDIA GeForce RTX 5060 Ti 8 GB (median 51–60 FPS at 1280x720). 0.1.1 was tested with a two-inning CPU-vs-CPU game and an 11-minute game on the GTX 10 shader path, forced on the RTX 5070. Other GPUs, including real GTX 10 cards, are untested.
+- 0.1.0 was tested with complete CPU-vs-CPU Exhibition games, from an empty and from a filled shader cache, on two PCs: AMD Ryzen 7 5700X with an NVIDIA GeForce RTX 5070 12 GB, and Intel Core i7-14700F with an NVIDIA GeForce RTX 5060 Ti 8 GB (median 51–60 FPS at 1280x720). 0.1.1 was tested on the RTX 5070 PC with a two-inning CPU-vs-CPU game and an 11-minute game on the GTX 10 shader path, forced on that card. Other GPUs, including real GTX 10 cards, are untested.
 - Game updates beyond 1.00 are unsupported.
 
 ## Build the engine
