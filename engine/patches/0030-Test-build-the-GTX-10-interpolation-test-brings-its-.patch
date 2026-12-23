@@ -1,0 +1,23 @@
+From dd13abfa478e2a2975dc89b236acc398a688fd7b Mon Sep 17 00:00:00 2001
+From: ChronoRixun <174843372+ChronoRixun@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 09:51:38 -0600
+Subject: Test build: the GTX 10 interpolation test brings its own stand-ins
+
+---
+ gpu/CMakeLists.txt | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/gpu/CMakeLists.txt b/gpu/CMakeLists.txt
+index b14ee89..c012127 100644
+--- a/gpu/CMakeLists.txt
++++ b/gpu/CMakeLists.txt
+@@ -339,8 +339,7 @@ add_executable(fsr4-guard-test EXCLUDE_FROM_ALL ../tests/test_fsr4_guard.cpp
+ target_include_directories(fsr4-guard-test PRIVATE shim)
+ target_compile_options(fsr4-guard-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+ 
+-add_executable(pascal-interp-test EXCLUDE_FROM_ALL ../tests/test_pascal_interpolation.cpp
+-    ../tests/test_gpu_runtime_stubs.cpp)
++add_executable(pascal-interp-test EXCLUDE_FROM_ALL ../tests/test_pascal_interpolation.cpp)  # the test has its own stubs (Show 23's version)
+ target_include_directories(pascal-interp-test PRIVATE shim shadps4 third_party/gcn/include)
+ target_link_libraries(pascal-interp-test PRIVATE bbgpu)
+ if (WIN32)
