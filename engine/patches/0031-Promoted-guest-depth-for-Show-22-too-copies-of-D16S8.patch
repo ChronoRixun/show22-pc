@@ -1,0 +1,52 @@
+From e426c00a3cea6b0e1a6f8cf0109af124fa8ff401 Mon Sep 17 00:00:00 2001
+From: ChronoRixun <174843372+ChronoRixun@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 14:45:55 -0600
+Subject: Promoted guest depth for Show 22 too: copies of D16S8 kept as a wider
+ format are converted to 2 bytes per point and checked against the buffer (was
+ Show 20 only; Show 24's 1add9cb)
+
+---
+ gpu/shadps4/video_core/renderer_vulkan/vk_depth_transfer.cpp | 4 +++-
+ gpu/shadps4/video_core/renderer_vulkan/vk_runtime.cpp        | 4 ++--
+ 2 files changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_depth_transfer.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_depth_transfer.cpp
+index 5fadc22..156d9e7 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_depth_transfer.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_depth_transfer.cpp
+@@ -20,7 +20,9 @@ struct DepthRegion {
+ } // namespace
+ 
+ bool Runtime::PromotedGuestDepth(const VideoCore::Image& image) const {
+-    if (!Show23Gfx::g_show20 || image.info.num_bits != 16 ||
++    // Show 22 as well (PC B 12-24): cards without D16UnormS8Uint (RTX 50 series) keep it as a wider format, and a
++    // copy to a buffer sized for 2 bytes per point then wrote past it (Show 20 11-25/26; Show 23/24 have no condition).
++    if (!(Show23Gfx::g_show20 || Show23Gfx::g_show22) || image.info.num_bits != 16 ||
+         image.info.pixel_format != vk::Format::eD16UnormS8Uint ||
+         !image.backing) {
+         return false;
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.cpp
+index 168113d..eb91a52 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_runtime.cpp
+@@ -111,7 +111,7 @@ static u64 BufferImageCopySize(const vk::BufferImageCopy& copy, const vk::Format
+ 
+ bool Runtime::GuestCopyFits(const VideoCore::Image& image, const vk::BufferImageCopy& copy,
+                             u64 available) const {
+-    if (!Show23Gfx::g_show20) {
++    if (!(Show23Gfx::g_show20 || Show23Gfx::g_show22)) {
+         return true;
+     }
+     const auto format = PromotedGuestDepth(image) ? vk::Format::eD16Unorm :
+@@ -276,7 +276,7 @@ bool Runtime::TransferImage(VideoCore::Image& image, const VideoCore::Buffer& bu
+     if (promoted && !CanCopyGuestDepth(image)) {
+         return false;
+     }
+-    if (Show23Gfx::g_show20) {
++    if (Show23Gfx::g_show20 || Show23Gfx::g_show22) {
+         for (const auto& copy : copies) {
+             if (copy.bufferOffset > buffer.SizeBytes() ||
+                 !GuestCopyFits(image, copy, buffer.SizeBytes() - copy.bufferOffset)) {
+-- 
+2.50.1.windows.1
+

@@ -1,6 +1,6 @@
 # MLB The Show 22 on PC
 
-**0.1.1 tech demo.** Play offline Exhibition in MLB The Show 22 (PS4, CUSA29733, version 1.00) on Windows PC. Diamond Dynasty is next.
+**0.1.2 tech demo.** Play offline Exhibition in MLB The Show 22 (PS4, CUSA29733, version 1.00) on Windows PC. Diamond Dynasty is next.
 
 The game runs on the native PS4 runtime used by Show 20 and Show 21, with a Vulkan renderer. This repository contains the engine patches, scripts and port notes. Game files are neither included nor provided.
 
@@ -10,7 +10,7 @@ The game runs on the native PS4 runtime used by Show 20 and Show 21, with a Vulk
 2. In a version of [The Show PC Launcher](https://github.com/ChronoRixun/show-pc-launcher) that offers Show 22, open the Show 22 tile and use folder setup. Select the folder containing `eboot.bin`, `PS4/`, `sce_module/` and `sce_sys/`.
 3. Finish setup, start the game from the launcher, and choose **Play Now → Exhibition**.
 
-The launcher set (0.1.0 and 0.1.1) includes the local server part from [show20-pc](https://github.com/ChronoRixun/show20-pc)
+The launcher set (0.1.0 to 0.1.2) includes the local server part from [show20-pc](https://github.com/ChronoRixun/show20-pc)
 (the shared Diamond Dynasty server scripts). Show 22 does not use it: the game runs offline.
 Press **OK** when the main menu shows "NETWORK ERROR: The Online features of MLB The Show are disabled".
 
@@ -18,7 +18,7 @@ Press **OK** when the main menu shows "NETWORK ERROR: The Online features of MLB
 
 - Offline Exhibition is the only mode in this demo. Diamond Dynasty and online play are unavailable.
 - The first run compiles shaders, so the first loads take longer.
-- 0.1.0 was tested with complete CPU-vs-CPU Exhibition games, from an empty and from a filled shader cache, on two PCs: AMD Ryzen 7 5700X with an NVIDIA GeForce RTX 5070 12 GB, and Intel Core i7-14700F with an NVIDIA GeForce RTX 5060 Ti 8 GB (median 51–60 FPS at 1280x720). 0.1.1 was tested on the RTX 5070 PC with a two-inning CPU-vs-CPU game and an 11-minute game on the GTX 10 shader path, forced on that card. Other GPUs, including real GTX 10 cards, are untested.
+- 0.1.0 was tested with complete CPU-vs-CPU Exhibition games, from an empty and from a filled shader cache, on two PCs: AMD Ryzen 7 5700X with an NVIDIA GeForce RTX 5070 12 GB, and Intel Core i7-14700F with an NVIDIA GeForce RTX 5060 Ti 8 GB (median 51–60 FPS at 1280x720). 0.1.1 was tested on the RTX 5070 PC with a two-inning CPU-vs-CPU game and an 11-minute game on the GTX 10 shader path, forced on that card. 0.1.2 was tested on the RTX 5060 Ti PC with four one-inning CPU-vs-CPU games, 0.1.2 and 0.1.1 in turn, and a three-inning game of about 33 minutes. Other GPUs, including real GTX 10 cards, are untested.
 - Game updates beyond 1.00 are unsupported.
 
 ## Build the engine
@@ -42,7 +42,7 @@ The direct start stores saves and shader caches in `play/data/`.
 ## Repository layout
 
 - `engine/BASE` pins the engine source and tag.
-- `engine/patches/` contains patches 0001–0015 from Show 20, the Show 21 graphics prerequisite (0016), the Show 22 changes (0017–0018), the shared game-title fix (0019), Show 22's persistent heap size (0020), and for 0.1.1: the texture size fix from Show 24 (0021–0023), BB_JOBS on Windows (0024), three fixes from the Show 20 port (0025–0027), the sweat surface fix (0028) and one more GTX 10 shader shape with its test build (0029–0030).
+- `engine/patches/` contains patches 0001–0015 from Show 20, the Show 21 graphics prerequisite (0016), the Show 22 changes (0017–0018), the shared game-title fix (0019), Show 22's persistent heap size (0020), and for 0.1.1: the texture size fix from Show 24 (0021–0023), BB_JOBS on Windows (0024), three fixes from the Show 20 port (0025–0027), the sweat surface fix (0028) and one more GTX 10 shader shape with its test build (0029–0030), and for 0.1.2: the depth-copy repair for cards without the D16+stencil depth format, such as the RTX 50 series (0031), the same rule in one header with its test (0032) and a log line when the repair runs (0033).
 - `engine/build.sh` fetches, patches and builds the engine.
 - `play/show22.sh` starts a local build from an unpacked game folder.
 - `docs/NOTES.md` describes the Show 22 changes and the open cold-cache issue.
