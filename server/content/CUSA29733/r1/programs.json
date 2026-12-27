@@ -1,0 +1,202 @@
+[
+  {
+    "id": 522101,
+    "list_groups": [
+      10005
+    ],
+    "name": "April Monthly Awards",
+    "subtitle": "Play April Moments and earn Parallel XP, then repeat the three stages.",
+    "texture_name": "",
+    "texture_name_bkg": "",
+    "repeat": "next_game",
+    "total_points": 215,
+    "stages": [
+      {
+        "id": 522231,
+        "name": "Topps Now",
+        "goals": [
+          {
+            "mission_id": 522221,
+            "points": 65
+          }
+        ],
+        "moment_goal": {
+          "group_id": 522241,
+          "moment_id": 522210,
+          "credit_mission_id": 522221
+        }
+      },
+      {
+        "id": 522232,
+        "name": "Monthly Awards",
+        "goals": [
+          {
+            "mission_id": 522222,
+            "points": 60
+          },
+          {
+            "mission_id": 522223,
+            "points": 50
+          }
+        ],
+        "moment_goal": {
+          "group_id": 522242,
+          "moment_id": 522211,
+          "credit_mission_id": 522222
+        }
+      },
+      {
+        "id": 522233,
+        "name": "After Lightning",
+        "goals": [
+          {
+            "mission_id": 522224,
+            "points": 40
+          }
+        ]
+      }
+    ],
+    "tiers": [
+      {
+        "threshold": 65,
+        "reward": {
+          "kind": "pack",
+          "product_id": 510001
+        }
+      },
+      {
+        "threshold": 125,
+        "reward": {
+          "kind": "pack",
+          "product_id": 510064
+        }
+      },
+      {
+        "threshold": 175,
+        "reward": {
+          "kind": "pack",
+          "product_id": 510065
+        }
+      },
+      {
+        "threshold": 215,
+        "reward": {
+          "kind": "stubs",
+          "amount": 300
+        }
+      }
+    ]
+  },
+  {
+    "id": 522350,
+    "list_groups": [
+      10005
+    ],
+    "name": "Babe Ruth Starter",
+    "subtitle": "Play five Babe Ruth Moments, then play them again.",
+    "texture_name": "",
+    "texture_name_bkg": "",
+    "repeat": "next_game",
+    "total_points": 15,
+    "stages": [
+      {
+        "id": 522351,
+        "name": "First Swing in the Bronx",
+        "goals": [
+          {
+            "mission_id": 522321,
+            "points": 3
+          }
+        ],
+        "moment_goal": {
+          "group_id": 522361,
+          "moment_id": 522310,
+          "credit_mission_id": 522321
+        }
+      },
+      {
+        "id": 522352,
+        "name": "Two Runs to Win",
+        "goals": [
+          {
+            "mission_id": 522322,
+            "points": 3
+          }
+        ],
+        "moment_goal": {
+          "group_id": 522362,
+          "moment_id": 522311,
+          "credit_mission_id": 522322
+        }
+      },
+      {
+        "id": 522353,
+        "name": "One-Out Rally",
+        "goals": [
+          {
+            "mission_id": 522323,
+            "points": 3
+          }
+        ],
+        "moment_goal": {
+          "group_id": 522363,
+          "moment_id": 522312,
+          "credit_mission_id": 522323
+        }
+      },
+      {
+        "id": 522354,
+        "name": "A Chance to End It",
+        "goals": [
+          {
+            "mission_id": 522324,
+            "points": 3
+          }
+        ],
+        "moment_goal": {
+          "group_id": 522364,
+          "moment_id": 522313,
+          "credit_mission_id": 522324
+        }
+      },
+      {
+        "id": 522355,
+        "name": "The Last Rally",
+        "goals": [
+          {
+            "mission_id": 522325,
+            "points": 3
+          }
+        ],
+        "moment_goal": {
+          "group_id": 522365,
+          "moment_id": 522314,
+          "credit_mission_id": 522325
+        }
+      }
+    ],
+    "tiers": [
+      {
+        "threshold": 6,
+        "reward": {
+          "kind": "pack",
+          "product_id": 510001
+        }
+      },
+      {
+        "threshold": 9,
+        "reward": {
+          "kind": "stubs",
+          "amount": 250
+        }
+      },
+      {
+        "threshold": 15,
+        "reward": {
+          "kind": "pack",
+          "product_id": 510064
+        }
+      }
+    ]
+  }
+]

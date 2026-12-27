@@ -1,0 +1,34 @@
+[
+  {
+    "id": 22001,
+    "board_revision": 1,
+    "name": "Mystery Conquest",
+    "description": "Defeat three CPU clubs in a short Conquest.",
+    "preview_texture": "CONQUEST_MYSTERY",
+    "start": 168,
+    "strongholds": [
+      [169, 8, 1],
+      [170, 12, 1],
+      [171, 19, 1]
+    ],
+    "cells": [
+      [168, 30, 18],
+      [169, 8, 1],
+      [170, 12, 1],
+      [171, 19, 1]
+    ],
+    "goals": [
+      {
+        "id": 2200101,
+        "description": "Capture all three opposing strongholds to earn five The Show Packs per clear.",
+        "target": 4,
+        "stubs": 0,
+        "xp": 0,
+        "pack": 510001,
+        "pack_count": 5,
+        "metric": "strongholds"
+      }
+    ],
+    "program_credit": null
+  }
+]

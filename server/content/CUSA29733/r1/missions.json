@@ -1,0 +1,346 @@
+[
+  {
+    "id": 730001,
+    "slot_id": 731001,
+    "name": "Finish 2 CPU games",
+    "description": "Finish two games against the CPU in Diamond Dynasty.",
+    "evaluator": "cpu_game_finished",
+    "target": 2,
+    "reward": {
+      "kind": "stubs",
+      "amount": 50
+    },
+    "cadence": "permanent",
+    "shows_in": [
+      "daily"
+    ],
+    "modes": [
+      3,
+      6
+    ],
+    "xp": 500
+  },
+  {
+    "id": 730002,
+    "slot_id": 731002,
+    "name": "Win 1 CPU game",
+    "description": "Win a game against the CPU in Diamond Dynasty.",
+    "evaluator": "cpu_game_won",
+    "target": 1,
+    "reward": {
+      "kind": "stubs",
+      "amount": 100
+    },
+    "cadence": "permanent",
+    "shows_in": [
+      "daily"
+    ],
+    "modes": [
+      3,
+      6
+    ],
+    "xp": 1000
+  },
+  {
+    "id": 730003,
+    "slot_id": 731003,
+    "name": "Hit 3 home runs",
+    "description": "Hit three home runs in Diamond Dynasty games against the CPU.",
+    "evaluator": "home_runs",
+    "target": 3,
+    "reward": {
+      "kind": "stubs",
+      "amount": 75
+    },
+    "cadence": "permanent",
+    "shows_in": [
+      "daily"
+    ],
+    "modes": [
+      3,
+      6,
+      8
+    ],
+    "xp": 500
+  },
+  {
+    "id": 730004,
+    "slot_id": 731004,
+    "name": "Get 10 Live Series hits",
+    "description": "Get ten hits with Live Series cards in Diamond Dynasty Play vs. CPU.",
+    "evaluator": "hits",
+    "target": 10,
+    "reward": {
+      "kind": "stubs",
+      "amount": 100
+    },
+    "cadence": "permanent",
+    "shows_in": [
+      "daily"
+    ],
+    "modes": [
+      3
+    ],
+    "card_filter": {
+      "series": "Live Series"
+    },
+    "xp": 1000
+  },
+  {
+    "id": 730005,
+    "slot_id": 731005,
+    "name": "Get 5 extra-base hits",
+    "description": "Get five doubles, triples, or home runs in Diamond Dynasty games against the CPU.",
+    "evaluator": "extra_base_hits",
+    "target": 5,
+    "reward": {
+      "kind": "stubs",
+      "amount": 75
+    },
+    "cadence": "permanent",
+    "shows_in": [
+      "daily"
+    ],
+    "modes": [
+      3,
+      6,
+      8
+    ],
+    "xp": 500
+  },
+  {
+    "id": 730006,
+    "slot_id": 731006,
+    "name": "Drive in 8 runs",
+    "description": "Record eight RBI in Diamond Dynasty games against the CPU.",
+    "evaluator": "rbi",
+    "target": 8,
+    "reward": {
+      "kind": "stubs",
+      "amount": 75
+    },
+    "cadence": "permanent",
+    "shows_in": [
+      "daily"
+    ],
+    "modes": [
+      3,
+      6,
+      8
+    ],
+    "xp": 500
+  },
+  {
+    "id": 730007,
+    "slot_id": 731007,
+    "name": "Score 12 runs",
+    "description": "Score twelve runs in Diamond Dynasty games against the CPU.",
+    "evaluator": "runs",
+    "target": 12,
+    "reward": {
+      "kind": "stubs",
+      "amount": 75
+    },
+    "cadence": "permanent",
+    "shows_in": [
+      "daily"
+    ],
+    "modes": [
+      3,
+      6,
+      8
+    ],
+    "xp": 500
+  },
+  {
+    "id": 730008,
+    "slot_id": 731008,
+    "name": "Strike out 15 batters",
+    "description": "Record fifteen strikeouts with your pitchers in Diamond Dynasty games against the CPU.",
+    "evaluator": "pitching_strikeouts",
+    "target": 15,
+    "reward": {
+      "kind": "stubs",
+      "amount": 75
+    },
+    "cadence": "permanent",
+    "shows_in": [
+      "daily"
+    ],
+    "modes": [
+      3,
+      6,
+      8
+    ],
+    "xp": 500
+  },
+  {
+    "id": 730009,
+    "slot_id": 731009,
+    "name": "Win by 5 or more runs",
+    "description": "Win by at least five runs in Diamond Dynasty.",
+    "evaluator": "win_margin",
+    "target": 1,
+    "reward": {
+      "kind": "stubs",
+      "amount": 100
+    },
+    "cadence": "permanent",
+    "shows_in": [
+      "daily"
+    ],
+    "modes": [
+      3,
+      6
+    ],
+    "min_margin": 5,
+    "xp": 1000
+  },
+  {
+    "id": 730010,
+    "slot_id": 731010,
+    "name": "Steal 2 bases",
+    "description": "Steal two bases in Diamond Dynasty games against the CPU.",
+    "evaluator": "stolen_bases",
+    "target": 2,
+    "reward": {
+      "kind": "stubs",
+      "amount": 50
+    },
+    "cadence": "permanent",
+    "shows_in": [
+      "daily"
+    ],
+    "modes": [
+      3,
+      6,
+      8
+    ],
+    "xp": 500
+  },
+  {
+    "id": 522221,
+    "name": "Finish a Play vs. CPU game",
+    "description": "Finish one Play vs. CPU game or win the Topps Now Moment.",
+    "evaluator": "cpu_game_finished",
+    "target": 1,
+    "cadence": "permanent",
+    "shows_in": [
+      "program"
+    ],
+    "modes": [
+      3
+    ],
+    "xp": 0
+  },
+  {
+    "id": 522222,
+    "name": "Win a Play vs. CPU game",
+    "description": "Win one Play vs. CPU game or win the April Awards Moment.",
+    "evaluator": "cpu_game_won",
+    "target": 1,
+    "cadence": "permanent",
+    "shows_in": [
+      "program"
+    ],
+    "modes": [
+      3
+    ],
+    "xp": 0
+  },
+  {
+    "id": 522223,
+    "name": "Earn 100 Parallel XP",
+    "description": "Earn 100 Parallel XP in Play vs. CPU with any players.",
+    "evaluator": "parallel_xp",
+    "target": 100,
+    "cadence": "permanent",
+    "shows_in": [
+      "program"
+    ],
+    "modes": [
+      3
+    ],
+    "xp": 0
+  },
+  {
+    "id": 522224,
+    "name": "Earn 150 more Parallel XP",
+    "description": "Earn 150 Parallel XP in Play vs. CPU during this stage.",
+    "evaluator": "parallel_xp",
+    "target": 150,
+    "cadence": "permanent",
+    "shows_in": [
+      "program"
+    ],
+    "modes": [
+      3
+    ],
+    "xp": 0
+  },
+  {
+    "id": 522321,
+    "name": "Win \"First Swing in the Bronx\"",
+    "description": "Win the Babe Ruth Moment \"First Swing in the Bronx\".",
+    "evaluator": "moment_only",
+    "target": 1,
+    "cadence": "permanent",
+    "shows_in": [
+      "program"
+    ],
+    "modes": [],
+    "xp": 0
+  },
+  {
+    "id": 522322,
+    "name": "Win \"Two Runs to Win\"",
+    "description": "Win the Babe Ruth Moment \"Two Runs to Win\".",
+    "evaluator": "moment_only",
+    "target": 1,
+    "cadence": "permanent",
+    "shows_in": [
+      "program"
+    ],
+    "modes": [],
+    "xp": 0
+  },
+  {
+    "id": 522323,
+    "name": "Win \"One-Out Rally\"",
+    "description": "Win the Babe Ruth Moment \"One-Out Rally\".",
+    "evaluator": "moment_only",
+    "target": 1,
+    "cadence": "permanent",
+    "shows_in": [
+      "program"
+    ],
+    "modes": [],
+    "xp": 0
+  },
+  {
+    "id": 522324,
+    "name": "Win \"A Chance to End It\"",
+    "description": "Win the Babe Ruth Moment \"A Chance to End It\".",
+    "evaluator": "moment_only",
+    "target": 1,
+    "cadence": "permanent",
+    "shows_in": [
+      "program"
+    ],
+    "modes": [],
+    "xp": 0
+  },
+  {
+    "id": 522325,
+    "name": "Win \"The Last Rally\"",
+    "description": "Win the Babe Ruth Moment \"The Last Rally\".",
+    "evaluator": "moment_only",
+    "target": 1,
+    "cadence": "permanent",
+    "shows_in": [
+      "program"
+    ],
+    "modes": [],
+    "xp": 0
+  }
+]

@@ -1,0 +1,15 @@
+{
+  "schema_version": 22,
+  "title": "CUSA29733",
+  "revision": "r1",
+  "files": [
+    "missions.json",
+    "season_path.json",
+    "choice_packs.json",
+    "conquest.json",
+    "mini_season.json",
+    "collections.json",
+    "moments.json",
+    "programs.json"
+  ]
+}

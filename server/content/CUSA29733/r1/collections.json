@@ -1,0 +1,947 @@
+{
+  "groups": [
+    {
+      "id": 22001,
+      "name": "Live Series",
+      "texture": "COLLECT_LIVESERIES"
+    }
+  ],
+  "collections": [
+    {
+      "id": 22101,
+      "group_id": 22001,
+      "name": "Baltimore Orioles",
+      "texture": "COLLECT_ORIOLES",
+      "description": "Collect any 20 Baltimore Orioles Live Series cards.",
+      "selector": {
+        "live_teams": [
+          0
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22102,
+      "group_id": 22001,
+      "name": "Boston Red Sox",
+      "texture": "COLLECT_REDSOX",
+      "description": "Collect any 20 Boston Red Sox Live Series cards.",
+      "selector": {
+        "live_teams": [
+          1
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22103,
+      "group_id": 22001,
+      "name": "New York Yankees",
+      "texture": "COLLECT_YANKEES",
+      "description": "Collect any 20 New York Yankees Live Series cards.",
+      "selector": {
+        "live_teams": [
+          2
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22104,
+      "group_id": 22001,
+      "name": "Tampa Bay Rays",
+      "texture": "COLLECT_RAYS",
+      "description": "Collect any 20 Tampa Bay Rays Live Series cards.",
+      "selector": {
+        "live_teams": [
+          3
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22105,
+      "group_id": 22001,
+      "name": "Toronto Blue Jays",
+      "texture": "COLLECT_BLUEJAYS",
+      "description": "Collect any 20 Toronto Blue Jays Live Series cards.",
+      "selector": {
+        "live_teams": [
+          4
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22106,
+      "group_id": 22001,
+      "name": "Chicago White Sox",
+      "texture": "COLLECT_WHITESOX",
+      "description": "Collect any 20 Chicago White Sox Live Series cards.",
+      "selector": {
+        "live_teams": [
+          5
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22107,
+      "group_id": 22001,
+      "name": "Cleveland Guardians",
+      "texture": "COLLECT_GUARDIANS",
+      "description": "Collect any 20 Cleveland Guardians Live Series cards.",
+      "selector": {
+        "live_teams": [
+          6
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22108,
+      "group_id": 22001,
+      "name": "Detroit Tigers",
+      "texture": "COLLECT_TIGERS",
+      "description": "Collect any 20 Detroit Tigers Live Series cards.",
+      "selector": {
+        "live_teams": [
+          7
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22109,
+      "group_id": 22001,
+      "name": "Kansas City Royals",
+      "texture": "COLLECT_ROYALS",
+      "description": "Collect any 20 Kansas City Royals Live Series cards.",
+      "selector": {
+        "live_teams": [
+          8
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22110,
+      "group_id": 22001,
+      "name": "Minnesota Twins",
+      "texture": "COLLECT_TWINS",
+      "description": "Collect any 20 Minnesota Twins Live Series cards.",
+      "selector": {
+        "live_teams": [
+          9
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22111,
+      "group_id": 22001,
+      "name": "Houston Astros",
+      "texture": "COLLECT_ASTROS",
+      "description": "Collect any 20 Houston Astros Live Series cards.",
+      "selector": {
+        "live_teams": [
+          10
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22112,
+      "group_id": 22001,
+      "name": "Los Angeles Angels",
+      "texture": "COLLECT_ANGELS",
+      "description": "Collect any 20 Los Angeles Angels Live Series cards.",
+      "selector": {
+        "live_teams": [
+          11
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22113,
+      "group_id": 22001,
+      "name": "Oakland Athletics",
+      "texture": "COLLECT_ATHLETICS",
+      "description": "Collect any 20 Oakland Athletics Live Series cards.",
+      "selector": {
+        "live_teams": [
+          12
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22114,
+      "group_id": 22001,
+      "name": "Seattle Mariners",
+      "texture": "COLLECT_MARINERS",
+      "description": "Collect any 20 Seattle Mariners Live Series cards.",
+      "selector": {
+        "live_teams": [
+          13
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22115,
+      "group_id": 22001,
+      "name": "Texas Rangers",
+      "texture": "COLLECT_RANGERS",
+      "description": "Collect any 20 Texas Rangers Live Series cards.",
+      "selector": {
+        "live_teams": [
+          14
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22116,
+      "group_id": 22001,
+      "name": "Atlanta Braves",
+      "texture": "COLLECT_BRAVES",
+      "description": "Collect any 20 Atlanta Braves Live Series cards.",
+      "selector": {
+        "live_teams": [
+          15
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22117,
+      "group_id": 22001,
+      "name": "Miami Marlins",
+      "texture": "COLLECT_MARLINS",
+      "description": "Collect any 20 Miami Marlins Live Series cards.",
+      "selector": {
+        "live_teams": [
+          16
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22118,
+      "group_id": 22001,
+      "name": "New York Mets",
+      "texture": "COLLECT_METS",
+      "description": "Collect any 20 New York Mets Live Series cards.",
+      "selector": {
+        "live_teams": [
+          17
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22119,
+      "group_id": 22001,
+      "name": "Philadelphia Phillies",
+      "texture": "COLLECT_PHILLIES",
+      "description": "Collect any 20 Philadelphia Phillies Live Series cards.",
+      "selector": {
+        "live_teams": [
+          18
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22120,
+      "group_id": 22001,
+      "name": "Washington Nationals",
+      "texture": "COLLECT_NATIONALS",
+      "description": "Collect any 20 Washington Nationals Live Series cards.",
+      "selector": {
+        "live_teams": [
+          19
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22121,
+      "group_id": 22001,
+      "name": "Chicago Cubs",
+      "texture": "COLLECT_CUBS",
+      "description": "Collect any 20 Chicago Cubs Live Series cards.",
+      "selector": {
+        "live_teams": [
+          20
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22122,
+      "group_id": 22001,
+      "name": "Cincinnati Reds",
+      "texture": "COLLECT_REDS",
+      "description": "Collect any 20 Cincinnati Reds Live Series cards.",
+      "selector": {
+        "live_teams": [
+          21
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22123,
+      "group_id": 22001,
+      "name": "Milwaukee Brewers",
+      "texture": "COLLECT_BREWERS",
+      "description": "Collect any 20 Milwaukee Brewers Live Series cards.",
+      "selector": {
+        "live_teams": [
+          22
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22124,
+      "group_id": 22001,
+      "name": "Pittsburgh Pirates",
+      "texture": "COLLECT_PIRATES",
+      "description": "Collect any 20 Pittsburgh Pirates Live Series cards.",
+      "selector": {
+        "live_teams": [
+          23
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22125,
+      "group_id": 22001,
+      "name": "St. Louis Cardinals",
+      "texture": "COLLECT_CARDINALS",
+      "description": "Collect any 20 St. Louis Cardinals Live Series cards.",
+      "selector": {
+        "live_teams": [
+          24
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22126,
+      "group_id": 22001,
+      "name": "Arizona Diamondbacks",
+      "texture": "COLLECT_DIAMONDBACKS",
+      "description": "Collect any 20 Arizona Diamondbacks Live Series cards.",
+      "selector": {
+        "live_teams": [
+          25
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22127,
+      "group_id": 22001,
+      "name": "Colorado Rockies",
+      "texture": "COLLECT_ROCKIES",
+      "description": "Collect any 20 Colorado Rockies Live Series cards.",
+      "selector": {
+        "live_teams": [
+          26
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22128,
+      "group_id": 22001,
+      "name": "Los Angeles Dodgers",
+      "texture": "COLLECT_DODGERS",
+      "description": "Collect any 20 Los Angeles Dodgers Live Series cards.",
+      "selector": {
+        "live_teams": [
+          27
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22129,
+      "group_id": 22001,
+      "name": "San Diego Padres",
+      "texture": "COLLECT_PADRES",
+      "description": "Collect any 20 San Diego Padres Live Series cards.",
+      "selector": {
+        "live_teams": [
+          28
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22130,
+      "group_id": 22001,
+      "name": "San Francisco Giants",
+      "texture": "COLLECT_GIANTS",
+      "description": "Collect any 20 San Francisco Giants Live Series cards.",
+      "selector": {
+        "live_teams": [
+          29
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": 20,
+          "reward": {
+            "kind": "pack",
+            "products": [
+              510063
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 22131,
+      "group_id": 22001,
+      "name": "AL East",
+      "texture": "COLLECT_ALEAST",
+      "description": "Complete all five AL East club collections.",
+      "selector": {
+        "completed_collections": [
+          22101,
+          22102,
+          22103,
+          22104,
+          22105
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": "all",
+          "reward": {
+            "kind": "pack",
+            "products": [
+              522003
+            ],
+            "stubs": 2000
+          }
+        }
+      ]
+    },
+    {
+      "id": 22132,
+      "group_id": 22001,
+      "name": "AL Central",
+      "texture": "COLLECT_ALCENTRAL",
+      "description": "Complete all five AL Central club collections.",
+      "selector": {
+        "completed_collections": [
+          22106,
+          22107,
+          22108,
+          22109,
+          22110
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": "all",
+          "reward": {
+            "kind": "pack",
+            "products": [
+              522005
+            ],
+            "stubs": 2000
+          }
+        }
+      ]
+    },
+    {
+      "id": 22133,
+      "group_id": 22001,
+      "name": "AL West",
+      "texture": "COLLECT_ALWEST",
+      "description": "Complete all five AL West club collections.",
+      "selector": {
+        "completed_collections": [
+          22111,
+          22112,
+          22113,
+          22114,
+          22115
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": "all",
+          "reward": {
+            "kind": "pack",
+            "products": [
+              522001
+            ],
+            "stubs": 2000
+          }
+        }
+      ]
+    },
+    {
+      "id": 22134,
+      "group_id": 22001,
+      "name": "NL East",
+      "texture": "COLLECT_NLEAST",
+      "description": "Complete all five NL East club collections.",
+      "selector": {
+        "completed_collections": [
+          22116,
+          22117,
+          22118,
+          22119,
+          22120
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": "all",
+          "reward": {
+            "kind": "pack",
+            "products": [
+              522004
+            ],
+            "stubs": 2000
+          }
+        }
+      ]
+    },
+    {
+      "id": 22135,
+      "group_id": 22001,
+      "name": "NL Central",
+      "texture": "COLLECT_NLCENTRAL",
+      "description": "Complete all five NL Central club collections.",
+      "selector": {
+        "completed_collections": [
+          22121,
+          22122,
+          22123,
+          22124,
+          22125
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": "all",
+          "reward": {
+            "kind": "pack",
+            "products": [
+              522006
+            ],
+            "stubs": 2000
+          }
+        }
+      ]
+    },
+    {
+      "id": 22136,
+      "group_id": 22001,
+      "name": "NL West",
+      "texture": "COLLECT_NLWEST",
+      "description": "Complete all five NL West club collections.",
+      "selector": {
+        "completed_collections": [
+          22126,
+          22127,
+          22128,
+          22129,
+          22130
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": "all",
+          "reward": {
+            "kind": "pack",
+            "products": [
+              522002
+            ],
+            "stubs": 2000
+          }
+        }
+      ]
+    },
+    {
+      "id": 22137,
+      "group_id": 22001,
+      "name": "American League",
+      "texture": "COLLECT_AL",
+      "description": "Complete AL East, AL Central and AL West.",
+      "selector": {
+        "completed_collections": [
+          22131,
+          22132,
+          22133
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": "all",
+          "reward": {
+            "kind": "pack",
+            "products": [
+              522007
+            ],
+            "stubs": 6000
+          }
+        }
+      ]
+    },
+    {
+      "id": 22138,
+      "group_id": 22001,
+      "name": "National League",
+      "texture": "COLLECT_NL",
+      "description": "Complete NL East, NL Central and NL West.",
+      "selector": {
+        "completed_collections": [
+          22134,
+          22135,
+          22136
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": "all",
+          "reward": {
+            "kind": "pack",
+            "products": [
+              522007
+            ],
+            "stubs": 6000
+          }
+        }
+      ]
+    },
+    {
+      "id": 22139,
+      "group_id": 22001,
+      "name": "MLB",
+      "texture": "COLLECT_MLB",
+      "description": "Complete the American League and National League collections.",
+      "selector": {
+        "completed_collections": [
+          22137,
+          22138
+        ]
+      },
+      "tiers": [
+        {
+          "threshold": "all",
+          "reward": {
+            "kind": "pack",
+            "products": [
+              522007
+            ],
+            "stubs": 10000,
+            "quantity": 3
+          }
+        }
+      ]
+    }
+  ]
+}

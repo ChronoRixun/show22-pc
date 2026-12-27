@@ -1,0 +1,178 @@
+[
+  {
+    "id": 522011,
+    "name": "AL West Faces of the Franchise Choice Pack",
+    "description": "Choose 1 unowned division player or legend from your disc. Legends are earned only from boss packs. Babe Ruth unlocks after you own the other 24 legends.",
+    "texture": "CPACK_1ST_ALWEST",
+    "source": "base",
+    "cost": 0,
+    "partial_pool": true,
+    "plain_pictures": true,
+    "rounds": [
+      {
+        "picks": 1,
+        "options": [
+          51049,
+          51050,
+          53430,
+          51052,
+          51053
+        ]
+      }
+    ],
+    "legends": [
+      "Johnny Bench",
+      "Mike Piazza",
+      "Lou Gehrig",
+      "Frank Thomas",
+      "Babe Ruth"
+    ],
+    "owned_stubs": 1500,
+    "final_legend": "Babe Ruth"
+  },
+  {
+    "id": 522012,
+    "name": "NL West Faces of the Franchise Choice Pack",
+    "description": "Choose 1 unowned division player or legend from your disc. Legends are earned only from boss packs.",
+    "texture": "CPACK_1ST_NLWEST",
+    "source": "base",
+    "cost": 0,
+    "partial_pool": true,
+    "plain_pictures": true,
+    "rounds": [
+      {
+        "picks": 1,
+        "options": [
+          51114,
+          51065,
+          51066,
+          51067,
+          51068
+        ]
+      }
+    ],
+    "legends": [
+      "Jackie Robinson",
+      "Joe Morgan",
+      "Chipper Jones",
+      "Mike Schmidt"
+    ],
+    "owned_stubs": 1500
+  },
+  {
+    "id": 522013,
+    "name": "AL East Faces of the Franchise Choice Pack",
+    "description": "Choose 1 unowned division player or legend from your disc. Legends are earned only from boss packs.",
+    "texture": "CPACK_1ST_ALEAST",
+    "source": "base",
+    "cost": 0,
+    "partial_pool": true,
+    "plain_pictures": true,
+    "rounds": [
+      {
+        "picks": 1,
+        "options": [
+          51039,
+          51040,
+          51041,
+          51042,
+          51043
+        ]
+      }
+    ],
+    "legends": [
+      "Cal Ripken Jr.",
+      "Ernie Banks",
+      "Rickey Henderson",
+      "Stan Musial"
+    ],
+    "owned_stubs": 1500
+  },
+  {
+    "id": 522014,
+    "name": "NL East Faces of the Franchise Choice Pack",
+    "description": "Choose 1 unowned division player or legend from your disc. Legends are earned only from boss packs.",
+    "texture": "CPACK_1ST_NLEAST",
+    "source": "base",
+    "cost": 0,
+    "partial_pool": true,
+    "plain_pictures": true,
+    "rounds": [
+      {
+        "picks": 1,
+        "options": [
+          51054,
+          51055,
+          51056,
+          51057,
+          51058
+        ]
+      }
+    ],
+    "legends": [
+      "Ken Griffey Jr.",
+      "Willie Mays",
+      "Mickey Mantle",
+      "Hank Aaron"
+    ],
+    "owned_stubs": 1500
+  },
+  {
+    "id": 522015,
+    "name": "AL Central Faces of the Franchise Choice Pack",
+    "description": "Choose 1 unowned division player or legend from your disc. Legends are earned only from boss packs.",
+    "texture": "CPACK_1ST_ALCENTRAL",
+    "source": "base",
+    "cost": 0,
+    "partial_pool": true,
+    "plain_pictures": true,
+    "rounds": [
+      {
+        "picks": 1,
+        "options": [
+          51044,
+          51045,
+          51046,
+          51047,
+          51115
+        ]
+      }
+    ],
+    "legends": [
+      "Roberto Clemente",
+      "Bob Gibson",
+      "Nolan Ryan",
+      "Pedro Martinez"
+    ],
+    "owned_stubs": 1500
+  },
+  {
+    "id": 522016,
+    "name": "NL Central Faces of the Franchise Choice Pack",
+    "description": "Choose 1 unowned division player or legend from your disc. Legends are earned only from boss packs.",
+    "texture": "CPACK_1ST_NLCENTRAL",
+    "source": "base",
+    "cost": 0,
+    "partial_pool": true,
+    "plain_pictures": true,
+    "rounds": [
+      {
+        "picks": 1,
+        "options": [
+          51059,
+          51060,
+          51061,
+          51062,
+          51063
+        ]
+      }
+    ],
+    "legends": [
+      "Greg Maddux",
+      "Walter Johnson",
+      "Mariano Rivera",
+      "Dennis Eckersley"
+    ],
+    "owned_stubs": 1500
+  }
+]

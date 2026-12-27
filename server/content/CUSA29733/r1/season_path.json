@@ -1,0 +1,408 @@
+{
+  "reward_revision": "r1",
+  "name": "Faces of the Franchise",
+  "description": "Earn XP by playing games. The program starts over after the last reward.",
+  "cpu_game_xp": 3000,
+  "tiers": [
+    {
+      "level": 1,
+      "threshold": 0,
+      "reward": {
+        "kind": "pack",
+        "product_id": 510001,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 150
+        }
+      }
+    },
+    {
+      "level": 2,
+      "threshold": 3000,
+      "reward": {
+        "kind": "stubs",
+        "amount": 300
+      }
+    },
+    {
+      "level": 3,
+      "threshold": 6000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 510001,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 150
+        }
+      }
+    },
+    {
+      "level": 4,
+      "threshold": 9000,
+      "reward": {
+        "kind": "stubs",
+        "amount": 400
+      }
+    },
+    {
+      "level": 5,
+      "threshold": 12000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 510063,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 300
+        }
+      }
+    },
+    {
+      "level": 6,
+      "threshold": 15000,
+      "reward": {
+        "kind": "stubs",
+        "amount": 500
+      }
+    },
+    {
+      "level": 7,
+      "threshold": 18000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 510001,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 150
+        }
+      }
+    },
+    {
+      "level": 8,
+      "threshold": 21000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 510063,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 300
+        }
+      }
+    },
+    {
+      "level": 9,
+      "threshold": 24000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 522001,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 1000
+        }
+      }
+    },
+    {
+      "level": 10,
+      "threshold": 27000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 522002,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 1000
+        }
+      }
+    },
+    {
+      "level": 11,
+      "threshold": 30000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 510064,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 600
+        }
+      }
+    },
+    {
+      "level": 12,
+      "threshold": 33000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 522003,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 1000
+        }
+      }
+    },
+    {
+      "level": 13,
+      "threshold": 36000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 522004,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 1000
+        }
+      }
+    },
+    {
+      "level": 14,
+      "threshold": 39000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 510001,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 150
+        }
+      }
+    },
+    {
+      "level": 15,
+      "threshold": 42000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 522005,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 1000
+        }
+      }
+    },
+    {
+      "level": 16,
+      "threshold": 45000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 522006,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 1000
+        }
+      }
+    },
+    {
+      "level": 17,
+      "threshold": 48000,
+      "reward": {
+        "kind": "stubs",
+        "amount": 750
+      }
+    },
+    {
+      "level": 18,
+      "threshold": 51000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 522016,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 1500
+        }
+      }
+    },
+    {
+      "level": 19,
+      "threshold": 54000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 510001,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 150
+        }
+      }
+    },
+    {
+      "level": 20,
+      "threshold": 57000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 522015,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 1500
+        }
+      }
+    },
+    {
+      "level": 21,
+      "threshold": 60000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 510063,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 300
+        }
+      }
+    },
+    {
+      "level": 22,
+      "threshold": 63000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 522014,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 1500
+        }
+      }
+    },
+    {
+      "level": 23,
+      "threshold": 66000,
+      "reward": {
+        "kind": "stubs",
+        "amount": 1000
+      }
+    },
+    {
+      "level": 24,
+      "threshold": 69000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 522013,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 1500
+        }
+      }
+    },
+    {
+      "level": 25,
+      "threshold": 72000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 510001,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 150
+        }
+      }
+    },
+    {
+      "level": 26,
+      "threshold": 75000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 522012,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 1500
+        }
+      }
+    },
+    {
+      "level": 27,
+      "threshold": 78000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 510064,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 600
+        }
+      }
+    },
+    {
+      "level": 28,
+      "threshold": 81000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 522011,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 1500
+        }
+      }
+    },
+    {
+      "level": 29,
+      "threshold": 84000,
+      "reward": {
+        "kind": "stubs",
+        "amount": 1000
+      }
+    },
+    {
+      "level": 30,
+      "threshold": 90000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 510001,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 150
+        }
+      }
+    },
+    {
+      "level": 31,
+      "threshold": 96000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 510063,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 300
+        }
+      }
+    },
+    {
+      "level": 32,
+      "threshold": 102000,
+      "reward": {
+        "kind": "stubs",
+        "amount": 1250
+      }
+    },
+    {
+      "level": 33,
+      "threshold": 108000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 510064,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 600
+        }
+      }
+    },
+    {
+      "level": 34,
+      "threshold": 111000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 510001,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 150
+        }
+      }
+    },
+    {
+      "level": 35,
+      "threshold": 114000,
+      "reward": {
+        "kind": "stubs",
+        "amount": 1500
+      }
+    },
+    {
+      "level": 36,
+      "threshold": 120000,
+      "reward": {
+        "kind": "pack",
+        "product_id": 522007,
+        "fallback": {
+          "kind": "stubs",
+          "amount": 2000
+        }
+      }
+    }
+  ]
+}
