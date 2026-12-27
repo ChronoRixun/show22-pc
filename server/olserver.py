@@ -978,6 +978,19 @@ def program_choice_preview(pack_id):
     return [catalogue[item] for row in rounds for item in row['options'] if item in catalogue]
 
 
+def choice_pack_contents(pack_id):
+    """What Triangle on an owned choice pack lists ('Choice Pack Contents' in Open Packs: the page reads the pack's
+    item_exclusives from inventory.view_packs; none = 'This pack does not contain featured items.', 12-27).
+    A legends pack lists all its legends, Babe Ruth too while he waits; what can be picked is still the offer's."""
+    pack = choice_pack_products().get(int(pack_id), {})
+    if not pack.get('legends'):
+        return program_choice_preview(pack_id)
+    pairs = zip_longest(pack_legends(pack, include_final=True), pack['rounds'][0]['options'])
+    options = [item for pair in pairs for item in pair if item is not None]
+    catalogue = choice_card_catalogue(set(options), allow_plain=pack.get('plain_pictures', False))
+    return [catalogue[item] for item in options if item in catalogue][:CHOICE_OFFER_LIMIT]
+
+
 def program_tier_row(parent, tier, tickets, claimed, *, preview_limit=None):
     if tier.card is not None:
         item_id, name, type_id = tier.card['item_id'], tier.card['name'], 0
@@ -4074,18 +4087,21 @@ def update_currency(params):
 # MARCH TO OCTOBER REWARD GATES (Show 23's finding, reports/m2o-server-event-23.md): the game sends the ids it earned
 # at a gate as client_mission_ids with these three requests, and probably drops its claim after ANY reply. This
 # server doesn't pay them yet. So every non-empty claim is written down, before anything is answered, append only,
-# in mission-claims.jsonl beside state.json: none is lost for good, paying can come later.
+# in mission-claims.jsonl beside state.json: none is lost for good, paying can come later. Each line has its own key
+# and the connection's last March to October message (raw, hex), the only thing that tells which campaign passed
+# the gate (Show 24's idea, via Show 23).
 MISSION_CLAIM_REQUESTS = ('mlb_game.view_post_game', 'mlb_game.view_post_game2', 'inventory.check_for_rewards')
 
 
-def note_mission_claims(name, params, say=print):
+def note_mission_claims(name, params, say=print, campaign_event=None):
     if name not in MISSION_CLAIM_REQUESTS:
         return None
     query = params if isinstance(params, dict) else params_of(params)
     ids = query.get('client_mission_ids') if isinstance(query, dict) else None
     if ids in (None, '', [], 0, '0'):
         return None
-    record = {'time': int(time.time()), 'request': name, 'client_mission_ids': ids}
+    record = {'key': uuid4().hex, 'time': int(time.time()), 'request': name, 'client_mission_ids': ids,
+              'campaign_event': campaign_event}
     path = os.path.join(os.path.dirname(STATE_FILE), 'mission-claims.jsonl')
     try:
         with open(path, 'a', encoding='utf-8') as claims:
@@ -11981,11 +11997,11 @@ def final_legend_ready(state, name):
     return boss_legend_names() - {name} <= held
 
 
-def pack_legends(pack, state=None):
+def pack_legends(pack, state=None, *, include_final=False):
     if not pack.get('legends'):
         return []
     state = load_state() if state is None else state
-    final = pack.get('final_legend')
+    final = None if include_final else pack.get('final_legend')
     numbers = {c['name']: c['item_id'] for c in all_cards() if c.get('disc_legend')}
     return [numbers[name] for name in pack['legends'] if name in numbers
             and (name != final or final_legend_ready(state, final))]
@@ -12280,10 +12296,17 @@ def shop_shelf(product_id=0):
     return ET.tostring(response, encoding='unicode')
 
 
+# Contents rows (cards on the Triangle page) per inventory.view_packs answer: a row is about 1.6-1.7 KB, and the largest
+# answer seen working in a test was 148 KB (Show 23, 12-27). A pack whose whole list no longer fits lists nothing, as
+# every pack did before 12-27; opening it is unchanged.
+CONTENTS_ROWS_PER_ANSWER = 80
+
+
 def shop_owned_packs(shop):
     response = ET.Element('response')
     items = ET.SubElement(response, 'items')
-    descriptions = {}
+    descriptions, contents = {}, {}
+    listed = 0
     choices = choice_pack_products()
     for item_id, product_id in shop.get('owned_packs', {}).items():
         choice = choices.get(product_id)
@@ -12291,12 +12314,20 @@ def shop_owned_packs(shop):
             texture = choice['texture'] if choice['texture'] in shop_pack_art(UPDATE_DIR)['names'] else 'PACK_THESHOW'
             if product_id not in descriptions:
                 descriptions[product_id] = reward_choice_description(choice)
+                rows = [affinity_inventory_face(card) if card.get('inventory_kind') else program_card_item(card, 1)
+                        for card in choice_pack_contents(product_id)]
+                contents[product_id] = [row for row in rows if row is not None]
             item = mini_node(items, 'item', id=item_id, item_id=item_id, type_id=6, quantity=1,
                              rarity_id=RARITY_ID['Diamond'], anim_index=0, item_draft_pack_id=item_id,
                              name=choice['name'], texture_name=texture, description=descriptions[product_id],
                              odds_valid=0, no_sell=1, quantity_tab_index=0, is_live_set=0, captain=0,
                              captained=0, has_rank_change=0, in_squad=0, set_name='')
-            ET.SubElement(item, 'item_exclusives')
+            exclusives = ET.SubElement(item, 'item_exclusives')
+            if listed + len(contents[product_id]) <= CONTENTS_ROWS_PER_ANSWER:
+                listed += len(contents[product_id])
+                for row in contents[product_id]:
+                    row.tag = 'item_exclusive'
+                    exclusives.append(row)
             continue
         pack = SHOP_PACKS.get(product_id)
         if pack is None:
@@ -16486,6 +16517,7 @@ async def handle(reader, writer, log, opts, counter=[0]):
     log(f'[c{cid}] connected from {peer}, {sslobj.version() if sslobj else "no TLS"}, '
         f'{sslobj.cipher()[0] if sslobj else ""}')
     seen = {}
+    campaign_event = None   # the last March to October message of this connection (never answered)
     conquest_receipts = {}
     matcher = [None]        # head-to-head search of this connection (pvp_match.Matcher)
 
@@ -16554,6 +16586,8 @@ async def handle(reader, writer, log, opts, counter=[0]):
             if opts.get('stopping') and not (game_control[0] and name == 'olGameScoreInfo'):
                 break
             seen[name] = seen.get(name, 0) + 1
+            if name == 'olUniversalProfileMarchToOctoberEvent':
+                campaign_event = body.hex()
             if (name in ('olUniversalProfileChallengeOptionEvent', 'olChallengeRequestMatchCoop')
                     or name.startswith('olMatchSessionCoOp')):
                 if h2h := head_to_head():
@@ -16566,7 +16600,7 @@ async def handle(reader, writer, log, opts, counter=[0]):
                     continue
                 log(f'[c{cid}] <- request #{req["id"]} {req["name"]} {req["params"]}'
                     + (f' attachments {req["attachments"]}' if req['attachments'] else ''))
-                note_mission_claims(req['name'], req['params'], log)
+                note_mission_claims(req['name'], req['params'], log, campaign_event)
                 if req['name'].startswith('arena_') or req['name'] in (
                         'player.set_player_settings', 'textures.screen', 'playnow_settings.view',
                         'player.get_block_list'):
