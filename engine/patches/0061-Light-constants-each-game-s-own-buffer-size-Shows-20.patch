@@ -1,0 +1,172 @@
+From 34264ea466c0ab12665eb1a2589978936933c951 Mon Sep 17 00:00:00 2001
+From: ChronoRixun <174843372+ChronoRixun@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 15:16:33 -0600
+Subject: [PATCH 61/68] Light constants: each game's own buffer size; Shows 20
+ to 22 have 240 bytes
+
+---
+ gpu/shim/core/light_constants.h | 32 +++++++++++++++++---------------
+ tests/test_light_constants.cpp  | 18 +++++++++++-------
+ 2 files changed, 28 insertions(+), 22 deletions(-)
+
+diff --git a/gpu/shim/core/light_constants.h b/gpu/shim/core/light_constants.h
+index 9729455..8d88ad1 100644
+--- a/gpu/shim/core/light_constants.h
++++ b/gpu/shim/core/light_constants.h
+@@ -3,7 +3,8 @@
+ 
+ // The stadium light's constants in the PS4 The Shows. This file is the same in all engines.
+ //
+-// One compute shader writes some 16-byte slots of a 224-byte buffer (two copies). While a game
++// One compute shader writes some 16-byte slots of a buffer (two copies; 240 bytes in Shows 20 to
++// 22, 224 in Shows 23 and 24: their logs say so, 2026-12-26). While a game
+ // loads, the game can change a neighbouring slot at the same moment. The buffer cache then gives
+ // the whole 64-byte block to the game (ForEachShadowRun), and what the GPU wrote there is lost
+ // until the game is closed. In Show 24 that was the sky light on players: all of them dark in day
+@@ -28,6 +29,7 @@ struct Title {
+     const char* name;
+     u32 shader; // the last 8 digits; they name exact code
+     u32 slots;  // bit n: the shader writes slot n (read from the shader caches)
++    u32 bytes;  // size of the buffer; another size is not watched, and the log says so
+ };
+ 
+ constexpr u32 Slots(std::initializer_list<int> list) {
+@@ -39,14 +41,14 @@ constexpr u32 Slots(std::initializer_list<int> list) {
+ }
+ 
+ inline constexpr Title Titles[] = {
+-    {"Show 20", 0xc688d88d, Slots({4, 5, 6, 8, 11})},
+-    {"Show 21", 0x228f547f, Slots({4, 5, 6, 8, 11})},
+-    {"Show 22", 0x0f56cca1, Slots({4, 5, 6, 8, 10, 11})},
+-    {"Show 23", 0xa183facd, Slots({4, 5, 7, 9, 10})},
+-    {"Show 24", 0xd1bf18f5, Slots({4, 5, 7, 9, 10})},
++    {"Show 20", 0xc688d88d, Slots({4, 5, 6, 8, 11}), 240},
++    {"Show 21", 0x228f547f, Slots({4, 5, 6, 8, 11}), 240},
++    {"Show 22", 0x0f56cca1, Slots({4, 5, 6, 8, 10, 11}), 240},
++    {"Show 23", 0xa183facd, Slots({4, 5, 7, 9, 10}), 224},
++    {"Show 24", 0xd1bf18f5, Slots({4, 5, 7, 9, 10}), 224},
+ };
+ 
+-inline constexpr u64 SlotBytes = 16, BlockBytes = 64, Bytes = 224;
++inline constexpr u64 SlotBytes = 16, BlockBytes = 64;
+ 
+ /// Where a title's shader has written the constants. More places than this are not watched.
+ struct Place {
+@@ -82,12 +84,12 @@ inline void Note(u64 shader_hash, u64 address, u64 size) {
+             }
+         }
+         static std::atomic<u32> lines{0};
+-        const bool watch = size == Bytes && known < places.size();
++        const bool watch = size == title.bytes && known < places.size();
+         if (lines.fetch_add(1) < 12) {
+             std::printf("Light constants (%s): %llu bytes at 0x%llx, +0x%02x in the 64-byte block%s\n",
+                         title.name, static_cast<unsigned long long>(size),
+                         static_cast<unsigned long long>(address), u32(address % BlockBytes),
+-                        watch ? "" : size != Bytes ? "; NOT 224 bytes, not watched" : "; not watched");
++                        watch ? "" : size != title.bytes ? "; NOT THE EXPECTED SIZE, not watched" : "; not watched");
+         }
+         if (watch) {
+             places[known].title = &title;
+@@ -106,14 +108,14 @@ struct Result {
+ 
+ /// What the 64-byte rule does to the constants at `place`. `before`: the range's bytes when the GPU
+ /// had written it, `now`: the same bytes at the merge, `start`: their address.
+-inline Result Judge(u64 place, u32 gpu_slots, u64 start, const u8* before, const u8* now, u64 count) {
++inline Result Judge(u64 place, const Title& title, u64 start, const u8* before, const u8* now, u64 count) {
+     Result out{};
+     const auto differs = [&](u64 from, u64 to) {
+         from = std::max(from, start);
+         to = std::min(to, start + count);
+         return from < to && std::memcmp(before + (from - start), now + (from - start), to - from) != 0;
+     };
+-    for (u32 slot = 0; slot < Bytes / SlotBytes; ++slot) {
++    for (u32 slot = 0; slot < title.bytes / SlotBytes; ++slot) {
+         const u64 at = place + slot * SlotBytes;
+         if (at < start || at + SlotBytes > start + count) {
+             continue;
+@@ -123,7 +125,7 @@ inline Result Judge(u64 place, u32 gpu_slots, u64 start, const u8* before, const
+         const bool own = differs(at, at + SlotBytes);
+         out.seen |= bit;
+         out.changed |= own ? bit : 0;
+-        if (!own && (gpu_slots & bit) != 0 &&
++        if (!own && (title.slots & bit) != 0 &&
+             (differs(block, block + BlockBytes) ||
+              differs((at + SlotBytes - 1) / BlockBytes * BlockBytes, at + SlotBytes))) {
+             out.lost |= bit;
+@@ -147,11 +149,11 @@ inline void Merged(u64 start, const u8* before, const u8* now, u64 count) {
+     const u32 known = num_places.load(std::memory_order_acquire);
+     for (u32 i = 0; i < known; ++i) {
+         const u64 place = places[i].address.load(std::memory_order_relaxed);
+-        if (start >= place + Bytes || start + count <= place) {
++        const Title& title = *places[i].title;
++        if (start >= place + title.bytes || start + count <= place) {
+             continue;
+         }
+-        const Title& title = *places[i].title;
+-        const Result r = Judge(place, title.slots, start, before, now, count);
++        const Result r = Judge(place, title, start, before, now, count);
+         static std::array<std::array<Result, 6>, 8> told{};
+         static std::array<u32, 8> num_told{};
+         const auto same = [&r](const Result& t) {
+diff --git a/tests/test_light_constants.cpp b/tests/test_light_constants.cpp
+index 50d7a90..c605d97 100644
+--- a/tests/test_light_constants.cpp
++++ b/tests/test_light_constants.cpp
+@@ -35,17 +35,18 @@ int main() {
+     for (const auto& [offset, lost] : {std::pair<u64, u32>{0x00, Slots({4, 7})}, {0x10, Slots({4})},
+                                        {0x20, Slots({4})}, {0x30, Slots({7})}}) {
+         const u64 place = 0x8036751800 + offset;
+-        std::vector<u8> before(Bytes, 1), now = before;
++        std::vector<u8> before(show24.bytes, 1), now = before;
+         now[5 * 16 + 4] = 9;
+-        const auto r = Judge(place, show24.slots, place, before.data(), now.data(), Bytes);
++        const auto r = Judge(place, show24, place, before.data(), now.data(), show24.bytes);
+         CHECK(r.seen == (1u << 14) - 1 && r.changed == Slots({5}) && r.lost == lost);
+         // Nothing changed: nothing is lost.
+-        const auto quiet = Judge(place, show24.slots, place, before.data(), before.data(), Bytes);
++        const auto quiet = Judge(place, show24, place, before.data(), before.data(), show24.bytes);
+         CHECK(quiet.changed == 0 && quiet.lost == 0);
+     }
+     // Every title, place, changed slot and cut of the range (a page boundary, or neighbours that
+     // belong to the same range), against the rule itself.
+     for (const auto& title : Titles) {
++        const int slots = title.bytes / 16;
+         for (u64 offset = 0; offset < 64; offset += 16) {
+             for (int from = -64; from <= 208; from += 16) {
+                 for (int to = std::max(from + 16, 16); to <= 288; to += 16) {
+@@ -57,15 +58,15 @@ int main() {
+                         std::vector<u8> before(count, 1), now = before;
+                         now[at] = 9;
+                         const auto owned = GuestOwned(start, before, now);
+-                        const auto r = Judge(place, title.slots, start, before.data(), now.data(), count);
++                        const auto r = Judge(place, title, start, before.data(), now.data(), count);
+                         u32 seen = 0, lost = 0;
+-                        for (int s = 0; s < 14; ++s) {
++                        for (int s = 0; s < slots; ++s) {
+                             const int b = s * 16 - from;
+                             if (b < 0 || b + 16 > int(count)) continue;
+                             seen |= 1u << s;
+                             if (owned[b] && s != slot && (title.slots >> s & 1)) lost |= 1u << s;
+                         }
+-                        const u32 changed = slot >= 0 && slot < 14 ? 1u << slot : 0;
++                        const u32 changed = slot >= 0 && slot < slots ? 1u << slot : 0;
+                         ++checks;
+                         if (r.seen != seen || r.lost != lost || r.changed != (changed & seen)) {
+                             if (failed++ < 5) std::printf("FAILED %s +0x%x range %d to %d slot %d\n", title.name, u32(offset), from, to, slot);
+@@ -76,9 +77,12 @@ int main() {
+         }
+     }
+     // Only the light shader of a title is noted, with any upper half; another size is told, not watched.
++    // Show 21's buffer has 240 bytes: with Show 24's 224 it was never watched in any game (12-26).
++    const u32 Bytes = Titles[1].bytes;
++    CHECK(Bytes == 240 && Titles[4].bytes == 224);
+     Note(0x1234567800000000ull | 0x11111111, 0x1000, Bytes);
+     CHECK(num_places == 0);
+-    Note(0xc494757300000000ull | Titles[1].shader, 0x8036751820, 208);
++    Note(0xc494757300000000ull | Titles[1].shader, 0x8036751820, 224);
+     CHECK(num_places == 0);
+     Note(0xc494757300000000ull | Titles[1].shader, 0x8036751820, Bytes);
+     Note(0xc494757300000000ull | Titles[1].shader, 0x8036751820, Bytes);
+-- 
+2.50.1.windows.1
+

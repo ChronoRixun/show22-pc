@@ -1,0 +1,57 @@
+From 978c5d955f068815b03483cd7b9113de6e557982 Mon Sep 17 00:00:00 2001
+From: ChronoRixun <174843372+ChronoRixun@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 15:05:22 -0600
+Subject: [PATCH 50/68] Texture table log: the real length, and every table
+ longer than any before
+
+---
+ .../video_core/renderer_vulkan/vk_rasterizer.cpp | 16 ++++++++++++----
+ 1 file changed, 12 insertions(+), 4 deletions(-)
+
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
+index 825c62b..b09e643 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
+@@ -4677,10 +4677,12 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
+             // show23-gfx (e6129e40): only the entries the table's buffer holds (983 to 1,042 in
+             // Show 23, by match-up); the rest bind null instead of reading what follows it.
+             u32 held = count, described = count;
++            u64 real = count;  // entries the buffer holds, NOT capped at the declared count (Show 23 12-22)
+             if (stride != 0) {
+                 const u64 bytes = vsharp.GetSize();
+                 const u64 base = image_desc.table_base_dw * 4ull;
+-                described = bytes > base ? u32(std::min<u64>(count, (bytes - base) / stride)) : 0;
++                real = bytes > base ? (bytes - base) / stride : 0;
++                described = u32(std::min<u64>(count, real));
+             }
+             if (Show23Gfx::LargeTables()) {
+                 held = described;
+@@ -4735,7 +4737,13 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
+                 ++bound;
+             }
+             static std::atomic<u32> table_reports{0};
+-            if (table_reports.fetch_add(1, std::memory_order_relaxed) < 8) {
++            static std::atomic<u64> longest_table{0};
++            // The length depends on the match-up: also report every table longer than any seen so far.
++            u64 longest = longest_table.load(std::memory_order_relaxed);
++            bool longer = false;
++            while (real > longest && !(longer = longest_table.compare_exchange_weak(longest, real))) {
++            }
++            if (table_reports.fetch_add(1, std::memory_order_relaxed) < 8 || longer) {
+                 if (Show23Gfx::LargeTables()) {
+                     LOG_WARNING(Render_Vulkan,
+                                 "Table image: {} of {} entries bound (table {:#x}, {} held)",
+@@ -4743,8 +4751,8 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
+                 } else {
+                     LOG_WARNING(Render_Vulkan,
+                                 "Table image: {} of {} entries bound (table {:#x}), its buffer of "
+-                                "{} bytes holds {}",
+-                                bound, count, table, vsharp.GetSize(), described);
++                                "{} bytes holds {} (real {})",
++                                bound, count, table, vsharp.GetSize(), described, real);
+                 }
+             }
+             image_descriptor_array_sizes.push_back(count);
+-- 
+2.50.1.windows.1
+

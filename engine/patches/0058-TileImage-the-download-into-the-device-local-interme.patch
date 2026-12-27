@@ -1,0 +1,200 @@
+From 04bc453f4d6abea4239510c220fbdacf26e9b0c4 Mon Sep 17 00:00:00 2001
+From: ChronoRixun <174843372+ChronoRixun@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 13:34:58 -0600
+Subject: [PATCH 58/68] TileImage: the download into the device-local
+ intermediate is checked against the image's real size
+
+---
+ .../renderer_vulkan/vk_copy_bounds.h          | 38 ++++++++++++++++
+ .../video_core/texture_cache/tile_manager.cpp | 35 +++++++++++++--
+ tests/test_uniform_readback_bounds.cpp        | 45 +++++++++++++++++++
+ 3 files changed, 115 insertions(+), 3 deletions(-)
+
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_copy_bounds.h b/gpu/shadps4/video_core/renderer_vulkan/vk_copy_bounds.h
+index bb78673..e329467 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_copy_bounds.h
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_copy_bounds.h
+@@ -6,6 +6,7 @@
+ 
+ #include <algorithm>
+ #include <cstdint>
++#include <limits>
+ #include <span>
+ #include <vulkan/vulkan.hpp>
+ #include <vulkan/vulkan_format_traits.hpp>
+@@ -51,4 +52,41 @@ inline bool Inside(const vk::BufferCopy& copy, uint64_t src_size, uint64_t dst_s
+     return Inside(copy.srcOffset, copy.size, src_size) && Inside(copy.dstOffset, copy.size, dst_size);
+ }
+ 
++// copy.bufferOffset is relative to the staging request, before its ring offset is added.
++// The region controls the transfer extent; the actual image bounds it and supplies the format.
++inline bool ImageDownloadFits(const vk::BufferImageCopy& copy, const vk::ImageCreateInfo& image,
++                              uint64_t buffer_size, uint64_t allocation_offset,
++                              uint64_t allocation_size) {
++    const auto& sub = copy.imageSubresource;
++    if (sub.mipLevel >= image.mipLevels || sub.mipLevel >= 32 ||
++        !sub.layerCount || !Inside(sub.baseArrayLayer, sub.layerCount, image.arrayLayers) ||
++        image.samples != vk::SampleCountFlagBits::e1 || image.format == vk::Format::eUndefined) {
++        return false;
++    }
++    const auto axis_fits = [mip = sub.mipLevel](int32_t offset, uint32_t extent, uint32_t base) {
++        return base && offset >= 0 && extent &&
++               Inside(uint32_t(offset), extent, std::max(base >> mip, 1u));
++    };
++    if (!axis_fits(copy.imageOffset.x, copy.imageExtent.width, image.extent.width) ||
++        !axis_fits(copy.imageOffset.y, copy.imageExtent.height, image.extent.height) ||
++        !axis_fits(copy.imageOffset.z, copy.imageExtent.depth, image.extent.depth) ||
++        (copy.bufferRowLength && copy.bufferRowLength < copy.imageExtent.width) ||
++        (copy.bufferImageHeight && copy.bufferImageHeight < copy.imageExtent.height) ||
++        !Inside(allocation_offset, allocation_size, buffer_size)) {
++        return false;
++    }
++    // Reject arithmetic overflow before asking ImageCopySize for the exact final-row end.
++    const auto block = vk::blockExtent(image.format);
++    const uint64_t row = copy.bufferRowLength ? copy.bufferRowLength : copy.imageExtent.width;
++    const uint64_t height = copy.bufferImageHeight ? copy.bufferImageHeight : copy.imageExtent.height;
++    const uint64_t row_bytes = ((row + block[0] - 1) / block[0]) * vk::blockSize(image.format);
++    const uint64_t rows = (height + block[1] - 1) / block[1];
++    const uint64_t slices = uint64_t(copy.imageExtent.depth) * sub.layerCount;
++    const auto max = std::numeric_limits<uint64_t>::max();
++    if (!row_bytes || rows > max / row_bytes || slices > max / (rows * row_bytes)) return false;
++    const uint64_t bytes = ImageCopySize(copy, image.format);
++    return Inside(copy.bufferOffset, bytes, allocation_size) &&
++           Inside(copy.bufferOffset, bytes, buffer_size - allocation_offset);
++}
++
+ } // namespace Vulkan::CopyBounds
+diff --git a/gpu/shadps4/video_core/texture_cache/tile_manager.cpp b/gpu/shadps4/video_core/texture_cache/tile_manager.cpp
+index b946dd8..1719b1e 100644
+--- a/gpu/shadps4/video_core/texture_cache/tile_manager.cpp
++++ b/gpu/shadps4/video_core/texture_cache/tile_manager.cpp
+@@ -1,7 +1,10 @@
+ // SPDX-FileCopyrightText: Copyright 2024 shadPS4 Emulator Project
+ // SPDX-License-Identifier: GPL-2.0-or-later
+ 
++#include <atomic>
++#include <cstdio>
+ #include "video_core/renderer_vulkan/vk_instance.h"
++#include "video_core/renderer_vulkan/vk_copy_bounds.h"
+ #include "video_core/renderer_vulkan/vk_runtime.h"
+ #include "video_core/renderer_vulkan/vk_scheduler.h"
+ #include "video_core/renderer_vulkan/vk_shader_util.h"
+@@ -285,6 +288,8 @@ bool TileManager::TileImage(Image& in_image, std::span<vk::BufferImageCopy> buff
+     if (!runtime.CanCopyGuestDepth(in_image)) {
+         return false;
+     }
++    // Select the same backing DownloadImage will use before inspecting its creation metadata.
++    runtime.SetBackingSamples(&in_image, info.num_samples, true);
+     if (info.resources.levels > info.mips_layout.size()) {
+         return false;
+     }
+@@ -327,7 +332,7 @@ bool TileManager::TileImage(Image& in_image, std::span<vk::BufferImageCopy> buff
+     if (uniform) {
+         const auto plan = UniformReadback::BuildPlan(
+             info, params.num_mips - 1, out_buffer->SizeBytes() - out_offset, bytes);
+-        if (!plan.selected_fits || in_image.backing->image.image_ci.format != info.pixel_format) {
++        if (!plan.selected_fits) {
+             return false;
+         }
+         for (u32 mip = 0; mip < params.num_mips; ++mip) {
+@@ -350,8 +355,32 @@ bool TileManager::TileImage(Image& in_image, std::span<vk::BufferImageCopy> buff
+     };
+ 
+     const auto staging = runtime.GetStagingPool().Request(bytes, MemoryType::DeviceLocal);
+-    if (UniformReadback::Available(staging.buffer->SizeBytes(), staging.offset, staging.size) < bytes) {
+-        return false;
++    const auto& actual = in_image.backing->image.image_ci;
++    for (const auto& copy : buffer_copies) {
++        if ((uniform && actual.format != info.pixel_format) ||
++            !Vulkan::CopyBounds::ImageDownloadFits(copy, actual, staging.buffer->SizeBytes(),
++                                                  staging.offset, staging.size)) {
++            static std::atomic<u32> reports{};
++            if (reports.fetch_add(1, std::memory_order_relaxed) < 40) {
++                std::printf("Copy check: left out TileImage download: guest 0x%llx %ux%u %s; "
++                            "actual %ux%ux%u %s %u mips %u layers; mip %u extent %ux%ux%u "
++                            "offset %llu needs %llu; DeviceLocal request %llu at %llu, buffer %llu\n",
++                            static_cast<unsigned long long>(info.guest_address),
++                            info.size.width, info.size.height, vk::to_string(info.pixel_format).c_str(),
++                            actual.extent.width, actual.extent.height, actual.extent.depth,
++                            vk::to_string(actual.format).c_str(), actual.mipLevels, actual.arrayLayers,
++                            copy.imageSubresource.mipLevel, copy.imageExtent.width,
++                            copy.imageExtent.height, copy.imageExtent.depth,
++                            static_cast<unsigned long long>(copy.bufferOffset),
++                            static_cast<unsigned long long>(Vulkan::CopyBounds::ImageCopySize(copy, actual.format)),
++                            static_cast<unsigned long long>(staging.size),
++                            static_cast<unsigned long long>(staging.offset),
++                            static_cast<unsigned long long>(staging.buffer->SizeBytes()));
++                std::fflush(stdout);
++            }
++            // A partial download cannot feed the tiling shader or be reported as a full readback.
++            return false;
++        }
+     }
+     for (auto& copy : buffer_copies) {
+         copy.bufferOffset += staging.offset;
+diff --git a/tests/test_uniform_readback_bounds.cpp b/tests/test_uniform_readback_bounds.cpp
+index 43f348f..e153f5e 100644
+--- a/tests/test_uniform_readback_bounds.cpp
++++ b/tests/test_uniform_readback_bounds.cpp
+@@ -7,6 +7,7 @@
+ 
+ #include "shader_recompiler/resource.h"
+ #include "video_core/texture_cache/image_info.h"
++#include "video_core/renderer_vulkan/vk_copy_bounds.h"
+ 
+ #if __has_include("video_core/texture_cache/uniform_readback.h")
+ #include "video_core/texture_cache/uniform_readback.h"
+@@ -190,6 +191,50 @@ int main(int argc, char** argv) {
+     // Synthetic fault injection, NOT evidence for the player's crash. Layouts are built
+     // by ImageInfo before a size or one layout field is deliberately made inconsistent.
+     const auto info = MakeInfo(256, 256, 6, F::Format32_32);
++    // Synthetic backing metadata: constructing an actual Image requires a Vulkan device.
++    // Use the same ImageCreateInfo stored by UniqueImage::Create, with real ImageInfo layouts.
++    vk::ImageCreateInfo actual{};
++    actual.imageType = vk::ImageType::e2D;
++    actual.extent = {256, 256, 1};
++    actual.format = info.pixel_format;
++    actual.mipLevels = 6;
++    actual.arrayLayers = 1;
++    actual.samples = vk::SampleCountFlagBits::e1;
++    const auto first_copy = OldPlan(info, 0).copies[0];
++    const u64 tail = RingBytes - info.guest_size;
++    const auto fits_actual = [&](const vk::BufferImageCopy& copy) {
++        return Vulkan::CopyBounds::ImageDownloadFits(copy, actual, RingBytes, tail, info.guest_size);
++    };
++    Check(fits_actual(first_copy), "matching actual backing fits at ring tail");
++    actual.format = vk::Format::eR32G32B32A32Uint;
++    Check(Vulkan::CopyBounds::ImageCopySize(first_copy, actual.format) == 1048576,
++          "actual format determines bytes, not guest num_bits");
++    Check(!fits_actual(first_copy), "wider actual format exceeds DeviceLocal request");
++    actual.format = info.pixel_format;
++    actual.extent = {128, 128, 1};
++    Check(!fits_actual(first_copy), "copy outside smaller backing is rejected");
++    actual.extent = {512, 256, 1};
++    Check(fits_actual(first_copy), "larger backing does not enlarge the requested region");
++    actual.mipLevels = 1;
++    Check(!fits_actual(OldPlan(info, 0).copies[1]), "missing backing mip is rejected");
++    actual.mipLevels = 6;
++    auto missing_layer = first_copy;
++    missing_layer.imageSubresource.baseArrayLayer = 1;
++    Check(!fits_actual(missing_layer), "missing backing layer is rejected");
++    Check(!Vulkan::CopyBounds::ImageDownloadFits(first_copy, actual, RingBytes,
++                                                RingBytes - 524287, 524287),
++          "physical ring tail one byte short rejects the download");
++    Check(!Vulkan::CopyBounds::ImageDownloadFits(first_copy, actual, RingBytes, 0, 524287),
++          "suballocation one byte short rejects even when physical buffer has spare space");
++    const auto input = MakeInfo(1024, 1024, 11, F::Format8_8_8_8, AmdGpu::NumberFormat::Unorm);
++    actual.format = input.pixel_format;
++    actual.mipLevels = 11;
++    for (const u32 width : {1024u, 2048u, 512u}) {
++        actual.extent = {width, width == 512 ? 512u : 1024u, 1};
++        Check(Vulkan::CopyBounds::ImageDownloadFits(OldPlan(input, 0).copies[0], actual,
++                                                    RingBytes, 0, input.guest_size) == (width >= 1024),
++              "synthetic reused-address extent disagreement is bounded by actual image");
++    }
+     const u64 limit = u64(info.guest_size) - 1;
+     Check(Available(RingBytes, RingBytes - info.guest_size, info.guest_size) == info.guest_size,
+           "exact end of physical ring remains usable");
+-- 
+2.50.1.windows.1
+

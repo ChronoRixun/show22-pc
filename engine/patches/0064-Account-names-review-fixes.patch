@@ -1,0 +1,111 @@
+From 28bce534e9d8ba4a31a15c5d78216c45ee1c5ca2 Mon Sep 17 00:00:00 2001
+From: ChronoRixun <174843372+ChronoRixun@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 18:20:02 -0600
+Subject: [PATCH 64/68] Account names: review fixes
+
+---
+ gpu/CMakeLists.txt         |  5 +++++
+ src/account_names.h        | 12 +++++++-----
+ tests/test_account_names.c | 19 ++++++++++++++++++-
+ 3 files changed, 30 insertions(+), 6 deletions(-)
+
+diff --git a/gpu/CMakeLists.txt b/gpu/CMakeLists.txt
+index 8a847ab..38b4a08 100644
+--- a/gpu/CMakeLists.txt
++++ b/gpu/CMakeLists.txt
+@@ -501,3 +501,8 @@ if (WIN32)
+     target_sources(account-names-test PRIVATE ../src/compat_win.c)
+     target_link_libraries(account-names-test PRIVATE bcrypt)
+ endif()
++enable_testing()
++add_test(NAME account-names-test-folder COMMAND ${CMAKE_COMMAND} -E rm -rf ${CMAKE_CURRENT_BINARY_DIR}/account-names-test-data)
++add_test(NAME account-names-test COMMAND account-names-test ${CMAKE_CURRENT_BINARY_DIR}/account-names-test-data)
++set_tests_properties(account-names-test-folder PROPERTIES FIXTURES_SETUP account-names-test-data)
++set_tests_properties(account-names-test PROPERTIES FIXTURES_REQUIRED account-names-test-data)
+diff --git a/src/account_names.h b/src/account_names.h
+index fa3b64d..983e215 100644
+--- a/src/account_names.h
++++ b/src/account_names.h
+@@ -5,8 +5,9 @@
+  * everybody's record has the 0 name. Signed in, the record is opened under that name too: 10_<number>_0/_1 with any
+  * number other than 0 becomes 10_0_0/_1. Only the name changes; the record does not hold the number (checked in 14
+  * folders, 12-26). Every other numbered file keeps its own name, above all GRANT_ (XP earned signed out must not go to
+- * the account). The log still shows the name the game asked for.
+- * CONDITION: this has to be in the first public Show 22 version that signs in. From then on there is only one record.
++ * the account); the others (1_ to 13_ but 10_, hints, sounds) do no lasting harm split. The log still shows the name the game asked for.
++ * CONDITION: this has to be in the first public Show 22 version that signs in. From then on there is only one record
++ * (while the switch is on; switched off signed in, the game marks the campaign again).
+  * Anybody who already had a signed-in record would first need it moved (Show 23's account_files.h does that); on 12-26
+  * no public version had ever signed in, so nobody outside our own tests has one.
+  * BB_SHOW22_ONE_RECORD=0 turns it off. Same idea as Show 23's account_files.h.
+@@ -32,14 +33,15 @@ static void account_names_configure(const char *serial) {
+     off = getenv("BB_SHOW22_ONE_SETTINGS");
+     account_settings_on = !strcmp(serial, "CUSA29733") && !(off && !strcmp(off, "0"));
+ }
+-/* The game's path, changed in place. */
++/* The game's path, changed in place. The mount part matches exactly, as the mount lookup and plain_file() do. */
+ static void account_names_redirect(char *guest, size_t size) {
+-    if (account_settings_on && !strncasecmp(guest, "/download0/US02_", 16)) {
++    if (strncmp(guest, "/download0/", 11)) return;
++    if (account_settings_on && !strncasecmp(guest + 11, "US02_", 5)) {
+         const size_t length = account_number_length(guest + 16);
+         if (length && !strcasecmp(guest + 16 + length, ".DAT")) snprintf(guest, size, "/download0/US02_0.DAT");
+         return;
+     }
+-    if (!account_record_on || strncasecmp(guest, "/download0/10_", 14)) return;
++    if (!account_record_on || strncmp(guest + 11, "10_", 3)) return;
+     const char *number = guest + 14;
+     const size_t length = account_number_length(number);
+     if (length && number[length] == '_' && (number[length + 1] == '0' || number[length + 1] == '1') && !number[length + 2]) {
+diff --git a/tests/test_account_names.c b/tests/test_account_names.c
+index 14786c3..88544a0 100644
+--- a/tests/test_account_names.c
++++ b/tests/test_account_names.c
+@@ -106,12 +106,13 @@ int main(int argc, char **argv) {
+     /* WITH it (Show 22, the default). Only the signed-out record, as every player has it today: found signed in. */
+     runtime_file_configure_art("CUSA29733", "01.00");
+     CHECK(game_writes(offline, "campaign") == 8 && reads(signed_in, "campaign"));
+-    /* Written signed in, it is the same record signed out, and in a version without the redirect (0.1.2). */
++    /* Written signed in, it is the same record signed out, under the name a version without the redirect reads. */
+     CHECK(game_writes(signed_in, "played on") == 9 && holds(offline, "played on") && !on_disk(signed_in));
+     CHECK(reads(offline, "played on"));
+     /* Both copies, any spelling of the number, any number but 0. */
+     CHECK(game_writes("/download0/10_123456789abcdef_1", "second") == 6 && holds("/download0/10_0_1", "second"));
+     CHECK(reads("/download0/10_7FFFFFFF_1", "second") && reads("/download0/10_1_0", "played on"));
++    CHECK(reads("/download0/10_FFFFFFFFFFFFFFFF_0", "played on")); /* 16 digits, the most */
+     /* Asking whether it is there, renaming and deleting go to the same file. */
+     GuestStat st;
+     CHECK(!do_stat(signed_in, &st) && !do_access(signed_in, 0));
+@@ -129,6 +130,15 @@ int main(int argc, char **argv) {
+     for (size_t i = 0; i < sizeof(alike) / sizeof(*alike); ++i)
+         CHECK(game_writes(alike[i], "alike") == 5 && holds(alike[i], "alike") && holds(offline, "renamed"));
+     CHECK(!on_disk("/download0/10_0_2"));
++    /* Paths that are no file name the game uses stay word for word (another mount spelling, a trailing slash). */
++    static const char *const not_names[] = {"/DOWNLOAD0/10_123456789ABCDEF_1", "/download0/10_123456789abcdef_0/",
++        "/download0/sub/10_123456789ABCDEF_0", "/download1/10_123456789ABCDEF_0"};
++    for (size_t i = 0; i < sizeof(not_names) / sizeof(*not_names); ++i) {
++        char name[64];
++        snprintf(name, sizeof(name), "%s", not_names[i]);
++        account_names_redirect(name, sizeof(name));
++        CHECK(!strcmp(name, not_names[i]));
++    }
+     /* The settings file: a setting changed signed out is there signed in, and the other way round. */
+     const char *settings = "/download0/US02_0.DAT", *settings_in = "/download0/US02_123456789ABCDEF.DAT";
+     CHECK(game_writes(settings, "difficulty 3") == 12 && reads(settings_in, "difficulty 3") && reads("/download0/us02_123456789abcdef.dat", "difficulty 3"));
+@@ -153,6 +163,13 @@ int main(int argc, char **argv) {
+     CHECK(game_reads(signed_in, (char[32]){0}) < 0);
+     CloseHandle(held);
+     CHECK(game_writes(signed_in, "default") == -EACCES && holds(offline, "renamed") && !on_disk(signed_in));
++    /* One lock state for both names: closed through one, refused through the other. */
++    CHECK(game_writes(offline, "default") == -EACCES && holds(offline, "renamed"));
++    restart();
++    held = hold(offline);
++    CHECK(game_reads(offline, (char[32]){0}) < 0);
++    CloseHandle(held);
++    CHECK(game_writes(signed_in, "default") == -EACCES && holds(offline, "renamed"));
+     restart();
+     CHECK(reads(signed_in, "renamed"));
+ #endif
+-- 
+2.50.1.windows.1
+

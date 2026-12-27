@@ -1,0 +1,30 @@
+From 7ce56f9aec953e9e27c0e0d08856917c4bb28ef4 Mon Sep 17 00:00:00 2001
+From: ChronoRixun <174843372+ChronoRixun@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 16:56:43 -0600
+Subject: [PATCH 51/68] Texture tables: bind only the entries the buffer holds,
+ also without large tables
+
+---
+ gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
+index b09e643..69f9465 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
+@@ -4684,9 +4684,9 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
+                 real = bytes > base ? (bytes - base) / stride : 0;
+                 described = u32(std::min<u64>(count, real));
+             }
+-            if (Show23Gfx::LargeTables()) {
+-                held = described;
+-            }
++            // Show 22 12-23 (Show 23's advice): only the entries the buffer holds, also without large tables;
++            // before, the leftovers behind the buffer were read as textures (971 bound, 970 held).
++            held = described;
+             const bool table_ok =
+                 vsharp.base_address != 0 && memory->IsValidGpuMapping(table, stride * held);
+             u32 bound = 0;
+-- 
+2.50.1.windows.1
+

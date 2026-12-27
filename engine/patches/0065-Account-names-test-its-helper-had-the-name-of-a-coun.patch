@@ -1,0 +1,72 @@
+From ebb0b354faccc4019b5b49c7256324c09227a8fa Mon Sep 17 00:00:00 2001
+From: ChronoRixun <174843372+ChronoRixun@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 18:25:44 -0600
+Subject: [PATCH 65/68] Account names test: its helper had the name of a
+ counter in runtime_file.c
+
+---
+ tests/test_account_names.c | 16 ++++++++--------
+ 1 file changed, 8 insertions(+), 8 deletions(-)
+
+diff --git a/tests/test_account_names.c b/tests/test_account_names.c
+index 88544a0..36a65ab 100644
+--- a/tests/test_account_names.c
++++ b/tests/test_account_names.c
+@@ -53,7 +53,7 @@ static int holds(const char *guest, const char *text) {
+     fclose(f);
+     return n == strlen(text) && !memcmp(bytes, text, n);
+ }
+-static int reads(const char *guest, const char *text) {
++static int reads_back(const char *guest, const char *text) {
+     char bytes[32];
+     return game_reads(guest, bytes) == (int64_t)strlen(text) && !strcmp(bytes, text);
+ }
+@@ -105,14 +105,14 @@ int main(int argc, char **argv) {
+ 
+     /* WITH it (Show 22, the default). Only the signed-out record, as every player has it today: found signed in. */
+     runtime_file_configure_art("CUSA29733", "01.00");
+-    CHECK(game_writes(offline, "campaign") == 8 && reads(signed_in, "campaign"));
++    CHECK(game_writes(offline, "campaign") == 8 && reads_back(signed_in, "campaign"));
+     /* Written signed in, it is the same record signed out, under the name a version without the redirect reads. */
+     CHECK(game_writes(signed_in, "played on") == 9 && holds(offline, "played on") && !on_disk(signed_in));
+-    CHECK(reads(offline, "played on"));
++    CHECK(reads_back(offline, "played on"));
+     /* Both copies, any spelling of the number, any number but 0. */
+     CHECK(game_writes("/download0/10_123456789abcdef_1", "second") == 6 && holds("/download0/10_0_1", "second"));
+-    CHECK(reads("/download0/10_7FFFFFFF_1", "second") && reads("/download0/10_1_0", "played on"));
+-    CHECK(reads("/download0/10_FFFFFFFFFFFFFFFF_0", "played on")); /* 16 digits, the most */
++    CHECK(reads_back("/download0/10_7FFFFFFF_1", "second") && reads_back("/download0/10_1_0", "played on"));
++    CHECK(reads_back("/download0/10_FFFFFFFFFFFFFFFF_0", "played on")); /* 16 digits, the most */
+     /* Asking whether it is there, renaming and deleting go to the same file. */
+     GuestStat st;
+     CHECK(!do_stat(signed_in, &st) && !do_access(signed_in, 0));
+@@ -141,7 +141,7 @@ int main(int argc, char **argv) {
+     }
+     /* The settings file: a setting changed signed out is there signed in, and the other way round. */
+     const char *settings = "/download0/US02_0.DAT", *settings_in = "/download0/US02_123456789ABCDEF.DAT";
+-    CHECK(game_writes(settings, "difficulty 3") == 12 && reads(settings_in, "difficulty 3") && reads("/download0/us02_123456789abcdef.dat", "difficulty 3"));
++    CHECK(game_writes(settings, "difficulty 3") == 12 && reads_back(settings_in, "difficulty 3") && reads_back("/download0/us02_123456789abcdef.dat", "difficulty 3"));
+     CHECK(game_writes(settings_in, "difficulty 4") == 12 && holds(settings, "difficulty 4") && !on_disk(settings_in));
+     static const char *const kept[] = {"/download0/US02_483844907_ORT.DAT", "/download0/US02_123456789ABCDEF.BAK",
+         "/download0/US02_.DAT", "/download0/US02_0000.DAT", "/download0/US02_123456789ABCDEF_X.DAT",
+@@ -152,7 +152,7 @@ int main(int argc, char **argv) {
+     set_switch("BB_SHOW22_ONE_SETTINGS", "0");
+     runtime_file_configure_art("CUSA29733", "01.00");
+     CHECK(game_writes(settings_in, "own") == 3 && holds(settings_in, "own") && holds(settings, "difficulty 4"));
+-    CHECK(reads(signed_in, "renamed"));
++    CHECK(reads_back(signed_in, "renamed"));
+     set_switch("BB_SHOW22_ONE_SETTINGS", "");
+     runtime_file_configure_art("CUSA29733", "01.00");
+ #ifdef _WIN32
+@@ -171,7 +171,7 @@ int main(int argc, char **argv) {
+     CloseHandle(held);
+     CHECK(game_writes(signed_in, "default") == -EACCES && holds(offline, "renamed"));
+     restart();
+-    CHECK(reads(signed_in, "renamed"));
++    CHECK(reads_back(signed_in, "renamed"));
+ #endif
+     printf("account-names-test: all passed\n");
+     return 0;
+-- 
+2.50.1.windows.1
+

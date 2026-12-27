@@ -1,0 +1,27 @@
+From c30f7f96f50b0f85cc3aecd698a990b08f634b65 Mon Sep 17 00:00:00 2001
+From: ChronoRixun <174843372+ChronoRixun@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 13:34:57 -0600
+Subject: [PATCH 57/68] Show 22: image transfers traced with
+ BB_GPU_CHECKPOINTS=1 (off by default)
+
+---
+ gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
+index 6f03e89..c5c0fc2 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
+@@ -194,7 +194,8 @@ bool TraceImageTransfers() {
+         const char* env = std::getenv("BB_SHOW20_TRANSFER_TRACE");
+         return env && env[0] == '1';
+     }();
+-    return Show23Gfx::g_show20 && (trace || g_gpu_checkpoints);
++    return (Show23Gfx::g_show20 && (trace || g_gpu_checkpoints)) ||
++           (Show23Gfx::g_show22 && g_gpu_checkpoints);
+ }
+ 
+ void Runtime::MarkImageTransfer(const char* pass, const VideoCore::ImageInfo& image,
+-- 
+2.50.1.windows.1
+

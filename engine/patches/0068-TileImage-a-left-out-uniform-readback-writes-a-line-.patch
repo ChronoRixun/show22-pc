@@ -1,0 +1,55 @@
+From 25dd659fb8af5276233e5a946672fd83882f0a3c Mon Sep 17 00:00:00 2001
+From: ChronoRixun <174843372+ChronoRixun@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 21:55:54 -0600
+Subject: [PATCH 68/68] TileImage: a left-out uniform readback writes a line
+ (the first 20, then every power of two) instead of failing silently
+
+---
+ .../video_core/texture_cache/tile_manager.cpp | 21 ++++++++++++++++++-
+ 1 file changed, 20 insertions(+), 1 deletion(-)
+
+diff --git a/gpu/shadps4/video_core/texture_cache/tile_manager.cpp b/gpu/shadps4/video_core/texture_cache/tile_manager.cpp
+index 32b0aeb..17c02a4 100644
+--- a/gpu/shadps4/video_core/texture_cache/tile_manager.cpp
++++ b/gpu/shadps4/video_core/texture_cache/tile_manager.cpp
+@@ -282,6 +282,21 @@ std::pair<const Buffer*, u64> TileManager::DetileImage(const VideoCore::Buffer*
+     return {staging.buffer, staging.offset};
+ }
+ 
++/// A uniform readback left out because its copies don't match the plan: one line, so it is never silent
++/// (the first 20, then every power of two). Guest memory keeps its old content then.
++static void PrintUniformRefusal(const ImageInfo& info, const char* why) {
++    static std::atomic<u32> count{0};
++    const u32 n = count.fetch_add(1, std::memory_order_relaxed) + 1;
++    if (n > 20 && (n & (n - 1)) != 0) {
++        return;
++    }
++    std::printf("TileImage: left out a uniform readback (%s): guest %#llx (%llu bytes) %ux%u, %u mips; %u so far\n",
++                why, static_cast<unsigned long long>(info.guest_address),
++                static_cast<unsigned long long>(info.guest_size), info.size.width, info.size.height,
++                u32(info.resources.levels), n);
++    std::fflush(stdout);
++}
++
+ bool TileManager::TileImage(Image& in_image, std::span<vk::BufferImageCopy> buffer_copies,
+                             const VideoCore::Buffer* out_buffer, u64 out_offset) {
+     const auto& info = in_image.info;
+@@ -333,10 +348,14 @@ bool TileManager::TileImage(Image& in_image, std::span<vk::BufferImageCopy> buff
+         const auto plan = UniformReadback::BuildPlan(
+             info, params.num_mips - 1, out_buffer->SizeBytes() - out_offset, bytes);
+         if (!plan.selected_fits) {
++            PrintUniformRefusal(info, "the planned mips don't fit");
+             return false;
+         }
+         for (u32 mip = 0; mip < params.num_mips; ++mip) {
+-            if (buffer_copies[mip] != plan.copies[mip]) return false;
++            if (buffer_copies[mip] != plan.copies[mip]) {
++                PrintUniformRefusal(info, "its copies differ from the plan");
++                return false;
++            }
+         }
+     }
+     for (u32 mip = 0; mip < params.num_mips; ++mip) {
+-- 
+2.50.1.windows.1
+

@@ -1,0 +1,53 @@
+From 3ebcd38f66aafadd005965b9fe8daddef9fc9e14 Mon Sep 17 00:00:00 2001
+From: ChronoRixun <174843372+ChronoRixun@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 16:57:09 -0600
+Subject: [PATCH 52/68] Build: -ffile-prefix-map for the graphics library and
+ the runtime and audio sources (BB_PREFIX_MAP), so no local folder paths are
+ compiled in
+
+---
+ build.sh           | 6 ++++--
+ gpu/CMakeLists.txt | 6 ++++++
+ 2 files changed, 10 insertions(+), 2 deletions(-)
+
+diff --git a/build.sh b/build.sh
+index fb7d1dc..e6f6ee0 100644
+--- a/build.sh
++++ b/build.sh
+@@ -88,12 +88,14 @@ gpu=(-Lout/gpu -lbbgpu -Wl,-rpath,'$ORIGIN/gpu' -Wl,-rpath,"$PWD/out/gpu" -rdyna
+ runtime=(src/runtime*.c)
+ # Third-party decoders: compiled once, without this project's -Werror policy.
+ atrac9=(third_party/LibAtrac9/C/src/*.c)
++# Show 22 12-23: no local folder paths in the shipped program (both path forms this shell can record).
++prefix_map=(-ffile-prefix-map="$(pwd)"=. -ffile-prefix-map="$(pwd -W 2>/dev/null || pwd)"=.)
+ if [[ ! -f out/libatrac9.a || -n $(find third_party/LibAtrac9/C/src -newer out/libatrac9.a -name '*.c') ]]; then
+     rm -rf out/atrac9 && mkdir -p out/atrac9
+-    for source in "${atrac9[@]}"; do "$CC" -std=c99 -O2 -g -w -c "$source" -o "out/atrac9/$(basename "${source%.c}").o"; done
++    for source in "${atrac9[@]}"; do "$CC" -std=c99 -O2 -g -w "${prefix_map[@]}" -c "$source" -o "out/atrac9/$(basename "${source%.c}").o"; done
+     ar rcs out/libatrac9.a out/atrac9/*.o
+ fi
+-"$CC" -std=c11 -O2 -g -Wall -Wextra -Werror -pthread -no-pie "${includes[@]}" -I. -Isrc src/probe.c src/cpu_patch.c "${runtime[@]}" src/vulkan_smoke.c out/libatrac9.a -lm -lZydis "${gpu[@]}" "${libraries[@]}" -o out/bb-probe
++"$CC" -std=c11 -O2 -g -Wall -Wextra -Werror -pthread -no-pie "${prefix_map[@]}" "${includes[@]}" -I. -Isrc src/probe.c src/cpu_patch.c "${runtime[@]}" src/vulkan_smoke.c out/libatrac9.a -lm -lZydis "${gpu[@]}" "${libraries[@]}" -o out/bb-probe
+ echo "Built $PWD/out/bb-probe"
+ # GPU check for run.sh (live_resolution=auto): links only the Vulkan loader.
+ "$CC" -std=c11 -O2 -Wall -Wextra -Werror tools/gpu_capabilities.c "${libraries[@]}" -o out/bb-gpu-capabilities
+diff --git a/gpu/CMakeLists.txt b/gpu/CMakeLists.txt
+index de8181f..eed4266 100644
+--- a/gpu/CMakeLists.txt
++++ b/gpu/CMakeLists.txt
+@@ -17,6 +17,12 @@ if (NOT CMAKE_BUILD_TYPE)
+ endif()
+ # Frame pointers keep the loader's thread dumps (watchdog, SIGUSR2 sampling) walkable.
+ add_compile_options(-fno-omit-frame-pointer)
++option(BB_PREFIX_MAP "Record source paths relative to the repository" ON)
++if (BB_PREFIX_MAP)
++    # Show 22 12-23 (from Show 23): no local folder paths in the shipped program.
++    get_filename_component(BB_SOURCE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
++    add_compile_options("-ffile-prefix-map=${BB_SOURCE_ROOT}=.")
++endif()
+ 
+ # bbport: link-time optimization (BB_LTO, default on) and profile-guided optimization
+ # (BB_PGO: off, generate = instrumented build writing into BB_PGO_DIR, use = build with that
+-- 
+2.50.1.windows.1
+

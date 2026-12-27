@@ -1,0 +1,276 @@
+From e42e563ad47a0ecc512bb359234cb5de3354221a Mon Sep 17 00:00:00 2001
+From: ChronoRixun <174843372+ChronoRixun@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 13:34:56 -0600
+Subject: [PATCH 54/68] Desk test for the uniform readback's mip bounds
+
+---
+ gpu/CMakeLists.txt                     |   9 +
+ tests/test_uniform_readback_bounds.cpp | 236 +++++++++++++++++++++++++
+ 2 files changed, 245 insertions(+)
+ create mode 100644 tests/test_uniform_readback_bounds.cpp
+
+diff --git a/gpu/CMakeLists.txt b/gpu/CMakeLists.txt
+index af3bc95..f226f49 100644
+--- a/gpu/CMakeLists.txt
++++ b/gpu/CMakeLists.txt
+@@ -439,6 +439,15 @@ if (WIN32)
+     target_link_libraries(pascal-interp-test PRIVATE onecore)
+ endif()
+ 
++add_executable(uniform-readback-bounds-test EXCLUDE_FROM_ALL
++    ../tests/test_uniform_readback_bounds.cpp ../tests/test_gpu_runtime_stubs.cpp)
++target_include_directories(uniform-readback-bounds-test PRIVATE shim shadps4 third_party/gcn/include)
++target_compile_options(uniform-readback-bounds-test PRIVATE -UNDEBUG)
++target_link_libraries(uniform-readback-bounds-test PRIVATE bbgpu)
++if (WIN32)
++    target_link_libraries(uniform-readback-bounds-test PRIVATE onecore)
++endif()
++
+ # bbport: FSR 4 benchmark outside the game (tools/fsr4_bench.cpp): ninja -C out/gpu fsr4-bench.
+ add_executable(upscaler-support-test EXCLUDE_FROM_ALL ../tests/test_upscaler_support.cpp
+     shim/bbport_settings.cpp)
+diff --git a/tests/test_uniform_readback_bounds.cpp b/tests/test_uniform_readback_bounds.cpp
+new file mode 100644
+index 0000000..43f348f
+--- /dev/null
++++ b/tests/test_uniform_readback_bounds.cpp
+@@ -0,0 +1,236 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// Desk-only checks: ImageInfo constructs every layout; no Vulkan device or guest process.
++#include <algorithm>
++#include <array>
++#include <cstdio>
++#include <cstring>
++
++#include "shader_recompiler/resource.h"
++#include "video_core/texture_cache/image_info.h"
++
++#if __has_include("video_core/texture_cache/uniform_readback.h")
++#include "video_core/texture_cache/uniform_readback.h"
++#define HAS_UNIFORM_READBACK_PLAN 1
++#endif
++
++using VideoCore::ImageInfo;
++
++namespace {
++unsigned checks{}, failures{};
++// vk_staging_buffer_pool.cpp: all these non-deferred requests fit its 16 MiB rings.
++constexpr u64 RingBytes = 16ull << 20;
++void Check(bool ok, const char* what) {
++    ++checks;
++    if (!ok) {
++        ++failures;
++        std::fprintf(stderr, "FAIL: %s\n", what);
++    }
++}
++
++ImageInfo MakeInfo(u32 width, u32 height, u32 levels, AmdGpu::DataFormat format,
++                   AmdGpu::NumberFormat number = AmdGpu::NumberFormat::Uint) {
++    auto sharp = AmdGpu::Image::Null(false);
++    sharp.base_address = 0x80e2aa0000ull >> 8;
++    sharp.width = width - 1;
++    sharp.height = height - 1;
++    sharp.pitch = width - 1; // Assumption: the faulting T# pitch was not captured.
++    sharp.last_level = levels - 1;
++    sharp.data_format = u64(format);
++    sharp.num_format = u64(number);
++    sharp.tiling_index = u64(AmdGpu::TileMode::Thin1DThin);
++    Shader::ImageResource resource{};
++    resource.is_written = true;
++    return ImageInfo{sharp, resource};
++}
++
++// The pre-fix caller constructs these copies unconditionally after checking the selected mip.
++// This is only the old caller policy, not a second implementation of guest layout arithmetic.
++struct LegacyPlan {
++    std::array<vk::BufferImageCopy, 16> copies{};
++    u32 count{};
++    u64 intermediate_bytes{};
++    bool selected_fits{};
++};
++LegacyPlan OldPlan(const ImageInfo& info, u32 selected) {
++    LegacyPlan plan;
++    const auto& written = info.mips_layout[selected];
++    if (written.offset > info.guest_size || written.size > info.guest_size - written.offset) {
++        return plan;
++    }
++    for (u32 mip = 0; mip < info.resources.levels; ++mip) {
++        const auto& layout = info.mips_layout[mip];
++        plan.copies[plan.count++] = {
++            .bufferOffset = layout.offset,
++            .bufferRowLength = layout.pitch,
++            .bufferImageHeight = layout.height,
++            .imageSubresource = {.aspectMask = vk::ImageAspectFlagBits::eColor,
++                                 .mipLevel = mip, .layerCount = 1},
++            .imageExtent = {std::max(info.size.width >> mip, 1u),
++                            std::max(info.size.height >> mip, 1u), 1},
++        };
++    }
++    const auto& last = info.mips_layout[plan.count - 1];
++    plan.intermediate_bytes = u64(last.offset) + last.size;
++    plan.selected_fits = true;
++    return plan;
++}
++
++// Exact transfer end for the uncompressed, single-layer 2D fixtures here. The last row
++// has no trailing padding. The tiling compute pass instead consumes the full padded mip.
++u64 TransferEnd(const ImageInfo& info, const vk::BufferImageCopy& copy) {
++    return copy.bufferOffset +
++           ((u64(copy.imageExtent.height) - 1) * copy.bufferRowLength + copy.imageExtent.width) *
++               (info.num_bits / 8);
++}
++
++auto Plan(const ImageInfo& info, u32 selected, u64 destination, u64 intermediate) {
++#ifdef HAS_UNIFORM_READBACK_PLAN
++    return VideoCore::UniformReadback::BuildPlan(info, selected, destination, intermediate);
++#else
++    (void)destination;
++    (void)intermediate;
++    return OldPlan(info, selected);
++#endif
++}
++
++u64 Available(u64 buffer_size, u64 offset, u64 request) {
++#ifdef HAS_UNIFORM_READBACK_PLAN
++    return VideoCore::UniformReadback::Available(buffer_size, offset, request);
++#else
++    return offset <= buffer_size ? std::min(request, buffer_size - offset) : 0;
++#endif
++}
++
++template <typename P>
++void CheckPlan(const ImageInfo& info, const P& plan, u64 destination, u64 intermediate) {
++    Check(plan.intermediate_bytes <= intermediate, "intermediate request stays in available span");
++    Check(plan.intermediate_bytes <= RingBytes, "fixture uses a 16 MiB intermediate ring block");
++    for (u32 i = 0; i < plan.count; ++i) {
++        const auto& copy = plan.copies[i];
++        const auto& layout = info.mips_layout[copy.imageSubresource.mipLevel];
++        const u64 end = TransferEnd(info, copy);
++        const u64 tiled_end = u64(layout.offset) + layout.size;
++        Check(copy.imageSubresource.mipLevel == i, "kept copies form a mip prefix");
++        Check(end <= info.guest_size && end <= destination, "copy fits HostCached request");
++        Check(end <= intermediate && end <= plan.intermediate_bytes,
++              "copy fits actual DeviceLocal request");
++        Check(end <= u64(layout.offset) + layout.size, "copy stays inside its own mip span");
++        // Place the suballocation at the last possible ring offset. Any overrun here
++        // also exceeds the VkBuffer itself, not only another ring allocation.
++        const u64 at_tail = RingBytes - std::min(plan.intermediate_bytes, RingBytes);
++        Check(end <= Available(RingBytes, at_tail, plan.intermediate_bytes),
++              "intermediate copy fits physical buffer at ring tail");
++        const u64 destination_tail = RingBytes - std::min(destination, RingBytes);
++        Check(tiled_end <= Available(RingBytes, destination_tail, destination),
++              "tiler output fits physical destination at ring tail");
++        Check(tiled_end <= info.guest_size && tiled_end <= destination,
++              "tiler output fits HostCached request");
++    }
++}
++
++void Describe(const char* name, const ImageInfo& info) {
++    const auto old = OldPlan(info, 0);
++    std::printf("%s: %ux%u %s levels=%u guest=%u intermediate-request=%llu ring=16777216\n",
++                name, info.size.width, info.size.height, vk::to_string(info.pixel_format).c_str(),
++                info.resources.levels, info.guest_size,
++                static_cast<unsigned long long>(old.intermediate_bytes));
++    for (u32 mip = 0; mip < info.resources.levels; ++mip) {
++        const auto& layout = info.mips_layout[mip];
++        const u64 end = TransferEnd(info, old.copies[mip]);
++        const u64 tiled_end = u64(layout.offset) + layout.size;
++        std::printf("  mip=%u offset=%u pitch=%u height=%u transfer-end=%llu tiled-end=%llu overrun=%s\n",
++                    mip, layout.offset, layout.pitch, layout.height,
++                    static_cast<unsigned long long>(end), static_cast<unsigned long long>(tiled_end),
++                    end > info.guest_size || end > old.intermediate_bytes ? "YES" : "no");
++    }
++}
++
++void RealCase(const char* name, const ImageInfo& info) {
++    Describe(name, info);
++    const auto old = OldPlan(info, 0);
++    CheckPlan(info, old, info.guest_size, old.intermediate_bytes);
++    for (u32 selected = 0; selected < info.resources.levels; ++selected) {
++        const auto plan = Plan(info, selected, info.guest_size, old.intermediate_bytes);
++        Check(plan.count == info.resources.levels && plan.selected_fits, "normal chain is retained");
++        CheckPlan(info, plan, info.guest_size, old.intermediate_bytes);
++    }
++}
++} // namespace
++
++int main(int argc, char** argv) {
++    using F = AmdGpu::DataFormat;
++    for (const auto format : {F::Format32_32, F::Format32_32_32_32}) {
++        RealCase("observed compressor", MakeInfo(256, 256, 6, format));
++        // AmdGpu::Image::NumLevels takes last_level + 1; integer block images can retain
++        // repeated 1x1 tails. Cover all 11 input mip levels, as well as shorter chains.
++        for (u32 levels = 1; levels <= 11; ++levels)
++            RealCase("derived 1024x1024 input", MakeInfo(256, 256, levels, format));
++        for (u32 levels = 1; levels <= 7; ++levels)
++            RealCase("derived 2048x1024 input", MakeInfo(512, 256, levels, format));
++        for (u32 levels = 1; levels <= 5; ++levels)
++            RealCase("derived 512x512 input", MakeInfo(128, 128, levels, format));
++    }
++    RealCase("observed compressor", MakeInfo(1024, 64, 5, F::Format32_32_32_32));
++    RealCase("observed compressor", MakeInfo(128, 64, 1, F::Format32_32));
++    for (const auto number : {AmdGpu::NumberFormat::Unorm, AmdGpu::NumberFormat::Srgb}) {
++        RealCase("input before expansion, excluded by readback format filter",
++                 MakeInfo(1024, 1024, 1, F::Format8_8_8_8, number));
++        RealCase("input before expansion, excluded by readback format filter",
++                 MakeInfo(2048, 1024, 1, F::Format8_8_8_8, number));
++        RealCase("input before expansion, excluded by readback format filter",
++                 MakeInfo(512, 512, 1, F::Format8_8_8_8, number));
++        RealCase("input only, excluded by readback format filter",
++                 MakeInfo(1024, 1024, 11, F::Format8_8_8_8, number));
++        RealCase("input only, excluded by readback format filter",
++                 MakeInfo(2048, 1024, 7, F::Format8_8_8_8, number));
++        RealCase("input only, excluded by readback format filter",
++                 MakeInfo(512, 512, 5, F::Format8_8_8_8, number));
++    }
++
++    // Synthetic fault injection, NOT evidence for the player's crash. Layouts are built
++    // by ImageInfo before a size or one layout field is deliberately made inconsistent.
++    const auto info = MakeInfo(256, 256, 6, F::Format32_32);
++    const u64 limit = u64(info.guest_size) - 1;
++    Check(Available(RingBytes, RingBytes - info.guest_size, info.guest_size) == info.guest_size,
++          "exact end of physical ring remains usable");
++    Check(Available(RingBytes, RingBytes - info.guest_size + 1, info.guest_size) == limit,
++          "physical ring one byte short reduces available span");
++    Check(Available(RingBytes, RingBytes + 1, info.guest_size) == 0 &&
++          Available(RingBytes, ~0ull, info.guest_size) == 0,
++          "offset past physical buffer cannot wrap available size");
++    for (const bool small_destination : {false, true}) {
++        const u64 destination = small_destination ? limit : info.guest_size;
++        const u64 intermediate = small_destination ? info.guest_size : limit;
++        const auto plan = Plan(info, 0, destination, intermediate);
++        Check(plan.count == 5 && plan.selected_fits, "synthetic short span omits tail only");
++        CheckPlan(info, plan, destination, intermediate);
++        Check(!Plan(info, 5, destination, intermediate).selected_fits,
++              "synthetic short selected mip skips publication");
++    }
++    auto stale = info;
++    stale.mips_layout[5].pitch *= 2;
++    Describe("SYNTHETIC stale final mip pitch", stale);
++    auto plan = Plan(stale, 0, stale.guest_size, stale.guest_size);
++    Check(plan.count == 5 && plan.selected_fits, "synthetic stale pitch omits tail only");
++    CheckPlan(stale, plan, stale.guest_size, stale.guest_size);
++    Check(!Plan(stale, 5, stale.guest_size, stale.guest_size).selected_fits,
++          "synthetic stale selected mip skips publication");
++    stale = info;
++    stale.mips_layout[2].pitch *= 2;
++    Describe("SYNTHETIC stale middle mip pitch", stale);
++    plan = Plan(stale, 0, stale.guest_size, stale.guest_size);
++    Check(plan.count == 2, "invalid middle mip truncates prefix; never dispatch across a hole");
++    CheckPlan(stale, plan, stale.guest_size, stale.guest_size);
++    Check(!Plan(stale, 3, stale.guest_size, stale.guest_size).selected_fits,
++          "selected mip behind an omitted mip skips publication");
++
++    // Optional demonstration of the old caller's failure even with the fixed helper present.
++    // This checks CPU range arithmetic only; it does not submit an unsafe GPU copy.
++    if (argc > 1 && std::strcmp(argv[1], "--legacy") == 0) {
++        stale = info;
++        stale.mips_layout[5].pitch *= 2;
++        CheckPlan(stale, OldPlan(stale, 0), stale.guest_size, stale.guest_size);
++    }
++    std::printf("Uniform readback bounds: %u checks, %u failures (no GPU work)\n", checks, failures);
++    return failures ? 1 : 0;
++}
+-- 
+2.50.1.windows.1
+

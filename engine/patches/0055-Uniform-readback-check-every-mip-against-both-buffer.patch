@@ -1,0 +1,279 @@
+From 35d41e286b0af96d7431667c091b322546797800 Mon Sep 17 00:00:00 2001
+From: ChronoRixun <174843372+ChronoRixun@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 13:34:56 -0600
+Subject: [PATCH 55/68] Uniform readback: check every mip against both buffers,
+ publish only after a successful tiling step
+
+---
+ .../renderer_vulkan/vk_rasterizer.cpp         |  60 ++++++----
+ .../video_core/texture_cache/tile_manager.cpp |  29 ++++-
+ .../texture_cache/uniform_readback.h          | 110 ++++++++++++++++++
+ 3 files changed, 176 insertions(+), 23 deletions(-)
+ create mode 100644 gpu/shadps4/video_core/texture_cache/uniform_readback.h
+
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
+index f6651d2..6f03e89 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
+@@ -41,6 +41,7 @@
+ #include "video_core/renderer_vulkan/vk_shader_hle.h"
+ #include "video_core/texture_cache/image_view.h"
+ #include "video_core/texture_cache/texture_cache.h"
++#include "video_core/texture_cache/uniform_readback.h"
+ 
+ namespace Vulkan {
+ 
+@@ -2972,31 +2973,48 @@ void Rasterizer::ReadBackUniformMips() {
+             info.resources.levels > info.mips_layout.size()) {
+             continue;
+         }
+-        const auto& written = info.mips_layout[level];
+-        if (written.offset > info.guest_size || written.size > info.guest_size - written.offset) {
+-            continue;
+-        }
+-
+-        // TileImage uses the full chain's pitch, bank swizzle and offsets. Only publish the
+-        // mip selected by this dispatch's storage view. Other mips can still be in use.
+-        boost::container::small_vector<vk::BufferImageCopy, 16> copies;
+-        for (u32 mip = 0; mip < info.resources.levels; ++mip) {
+-            const auto& layout = info.mips_layout[mip];
+-            copies.push_back({
+-                .bufferOffset = layout.offset,
+-                .bufferRowLength = layout.pitch,
+-                .bufferImageHeight = layout.height,
+-                .imageSubresource = {.aspectMask = vk::ImageAspectFlagBits::eColor,
+-                                     .mipLevel = mip, .layerCount = 1},
+-                .imageExtent = {std::max(info.size.width >> mip, 1u),
+-                                std::max(info.size.height >> mip, 1u), 1},
+-            });
+-        }
++        // Bound every copy and the padded compute output. TileImage requires a prefix:
++        // skipping a middle mip alone would shift its shader's linear-source addressing.
++        using namespace VideoCore::UniformReadback;
+         const auto staging = runtime.GetStagingPool().Request(
+             info.guest_size, VideoCore::MemoryType::HostCached, 256);
+-        texture_cache.GetTileManager().TileImage(image, copies, staging.buffer, staging.offset);
++        auto plan = BuildPlan(info, level,
++                              Available(staging.buffer->SizeBytes(), staging.offset, staging.size),
++                              TileImageBytes(info, info.resources.levels));
++        static std::atomic<u64> calls{};
++        const u64 call = calls.fetch_add(1, std::memory_order_relaxed) + 1;
++        if (call <= 20 || call % 100 == 0) {
++            std::printf("Uniform readback: call %llu, %ux%u %s %u mips at 0x%llx, guest_size %u, "
++                        "largest mip end %llu, intermediate buffer %llu\n",
++                        static_cast<unsigned long long>(call), info.size.width, info.size.height,
++                        vk::to_string(info.pixel_format).c_str(), info.resources.levels,
++                        static_cast<unsigned long long>(info.guest_address), info.guest_size,
++                        static_cast<unsigned long long>(plan.largest_copy_end),
++                        static_cast<unsigned long long>(plan.intermediate_bytes));
++            std::fflush(stdout);
++        }
++        if (plan.omitted_mip != ~0u) {
++            static std::atomic<u32> reports{};
++            if (reports.fetch_add(1, std::memory_order_relaxed) < 40) {
++                std::printf("Uniform readback: left out mip %u of %ux%u %s at 0x%llx: needs %llu "
++                            "bytes, buffer %llu (mip prefix retained)\n",
++                            plan.omitted_mip, info.size.width, info.size.height,
++                            vk::to_string(info.pixel_format).c_str(),
++                            static_cast<unsigned long long>(info.guest_address),
++                            static_cast<unsigned long long>(plan.needed),
++                            static_cast<unsigned long long>(plan.available));
++                std::fflush(stdout);
++            }
++        }
++        if (!plan.selected_fits ||
++            !texture_cache.GetTileManager().TileImage(
++                image, std::span{plan.copies.data(), plan.count}, staging.buffer, staging.offset)) {
++            continue;
++        }
+         scheduler.Finish();
+         staging.Invalidate();
++        // Publish only the storage view's selected mip, after a successful transfer.
++        const auto& written = info.mips_layout[level];
+         if (!memory->TryWriteBacking(reinterpret_cast<void*>(info.guest_address + written.offset),
+                                      staging.mapped + written.offset, written.size)) {
+             LOG_WARNING(Render_Vulkan, "Could not write back uniform mip {} at {:#x}", level,
+diff --git a/gpu/shadps4/video_core/texture_cache/tile_manager.cpp b/gpu/shadps4/video_core/texture_cache/tile_manager.cpp
+index 6566f20..b946dd8 100644
+--- a/gpu/shadps4/video_core/texture_cache/tile_manager.cpp
++++ b/gpu/shadps4/video_core/texture_cache/tile_manager.cpp
+@@ -9,6 +9,7 @@
+ #include "video_core/texture_cache/image_info.h"
+ #include "video_core/texture_cache/image_view.h"
+ #include "video_core/texture_cache/tile_manager.h"
++#include "video_core/texture_cache/uniform_readback.h"
+ 
+ #include "video_core/host_shaders/tiling_macro_128_comp.h"
+ #include "video_core/host_shaders/tiling_macro_16_comp.h"
+@@ -284,6 +285,9 @@ bool TileManager::TileImage(Image& in_image, std::span<vk::BufferImageCopy> buff
+     if (!runtime.CanCopyGuestDepth(in_image)) {
+         return false;
+     }
++    if (info.resources.levels > info.mips_layout.size()) {
++        return false;
++    }
+     for (const auto& copy : buffer_copies) {
+         const u32 mip = copy.imageSubresource.mipLevel;
+         if (mip >= info.resources.levels || !runtime.GuestCopyFits(in_image, copy, info.mips_layout[mip].size)) {
+@@ -306,12 +310,30 @@ bool TileManager::TileImage(Image& in_image, std::span<vk::BufferImageCopy> buff
+     if (!params.num_mips || params.num_mips > info.resources.levels) {
+         return false;
+     }
+-    const auto& last = info.mips_layout[params.num_mips - 1];
+-    const u64 bytes = u64(last.offset) + last.size;
++    for (u32 mip = 0; mip < params.num_mips; ++mip) {
++        if (buffer_copies[mip].imageSubresource.mipLevel != mip) {
++            return false;
++        }
++    }
++    const u64 bytes = UniformReadback::TileImageBytes(info, params.num_mips);
+     if (!bytes || bytes > info.guest_size || out_offset > out_buffer->SizeBytes() ||
+         bytes > out_buffer->SizeBytes() - out_offset) {
+         return false;
+     }
++    const bool uniform = info.tile_mode == AmdGpu::TileMode::Thin1DThin &&
++                         (info.pixel_format == vk::Format::eR32G32Uint ||
++                          info.pixel_format == vk::Format::eR32G32B32A32Uint) &&
++                         info.size.depth == 1 && info.resources.layers == 1 && info.num_samples == 1;
++    if (uniform) {
++        const auto plan = UniformReadback::BuildPlan(
++            info, params.num_mips - 1, out_buffer->SizeBytes() - out_offset, bytes);
++        if (!plan.selected_fits || in_image.backing->image.image_ci.format != info.pixel_format) {
++            return false;
++        }
++        for (u32 mip = 0; mip < params.num_mips; ++mip) {
++            if (buffer_copies[mip] != plan.copies[mip]) return false;
++        }
++    }
+     for (u32 mip = 0; mip < params.num_mips; ++mip) {
+         auto& mip_info = params.mips[mip];
+         mip_info = info.mips_layout[mip];
+@@ -328,6 +350,9 @@ bool TileManager::TileImage(Image& in_image, std::span<vk::BufferImageCopy> buff
+     };
+ 
+     const auto staging = runtime.GetStagingPool().Request(bytes, MemoryType::DeviceLocal);
++    if (UniformReadback::Available(staging.buffer->SizeBytes(), staging.offset, staging.size) < bytes) {
++        return false;
++    }
+     for (auto& copy : buffer_copies) {
+         copy.bufferOffset += staging.offset;
+     }
+diff --git a/gpu/shadps4/video_core/texture_cache/uniform_readback.h b/gpu/shadps4/video_core/texture_cache/uniform_readback.h
+new file mode 100644
+index 0000000..1574452
+--- /dev/null
++++ b/gpu/shadps4/video_core/texture_cache/uniform_readback.h
+@@ -0,0 +1,110 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++#pragma once
++
++#include <algorithm>
++#include <array>
++#include <limits>
++
++#include "video_core/texture_cache/image_info.h"
++#include <vulkan/vulkan_format_traits.hpp>
++
++namespace VideoCore::UniformReadback {
++
++// TileImage dispatches the contiguous mip prefix, including each mip's tile padding.
++inline u64 TileImageBytes(const ImageInfo& info, u32 count) {
++    if (!count || count > info.resources.levels || count > info.mips_layout.size()) return 0;
++    const auto& last = info.mips_layout[count - 1];
++    return u64(last.offset) + last.size;
++}
++
++inline u64 Available(u64 buffer_size, u64 offset, u64 request_size) {
++    return offset <= buffer_size ? std::min(request_size, buffer_size - offset) : 0;
++}
++
++inline u64 Add(u64 a, u64 b) {
++    return b > std::numeric_limits<u64>::max() - a ? std::numeric_limits<u64>::max() : a + b;
++}
++
++inline u64 Multiply(u64 a, u64 b) {
++    return b && a > std::numeric_limits<u64>::max() / b ? std::numeric_limits<u64>::max() : a * b;
++}
++
++inline vk::BufferImageCopy CopyForMip(const ImageInfo& info, u32 mip) {
++    const auto& layout = info.mips_layout[mip];
++    return {
++        .bufferOffset = layout.offset,
++        .bufferRowLength = layout.pitch,
++        .bufferImageHeight = layout.height,
++        .imageSubresource = {.aspectMask = vk::ImageAspectFlagBits::eColor,
++                             .mipLevel = mip, .layerCount = 1},
++        .imageExtent = {std::max(info.size.width >> mip, 1u),
++                        std::max(info.size.height >> mip, 1u), 1},
++    };
++}
++
++// Exact end for these uncompressed, single-layer 2D copies. No last-row padding is copied.
++inline u64 CopyEnd(const ImageInfo& info, const vk::BufferImageCopy& copy) {
++    const u64 texels = Add(Multiply(copy.imageExtent.height - 1, copy.bufferRowLength),
++                           copy.imageExtent.width);
++    return Add(copy.bufferOffset, Multiply(texels, info.num_bits / 8));
++}
++
++struct Plan {
++    std::array<vk::BufferImageCopy, 16> copies{};
++    u32 count{};
++    u32 omitted_mip = ~0u;
++    u64 largest_copy_end{};
++    u64 intermediate_bytes{};
++    u64 needed{};
++    u64 available{};
++    bool selected_fits{};
++};
++
++// The capacities are suballocation spans, not the enclosing staging ring's spare space.
++// This policy also accepts RGBA input fixtures for desk checks, though the caller filters
++// those out. It does not handle compressed formats, volumes, arrays or multisampling.
++inline Plan BuildPlan(const ImageInfo& info, u32 selected, u64 destination_capacity,
++                       u64 intermediate_capacity) {
++    Plan plan;
++    if (!info.resources.levels || info.resources.levels > info.mips_layout.size() ||
++        selected >= info.resources.levels || info.tile_mode != AmdGpu::TileMode::Thin1DThin ||
++        info.props.is_block || info.size.depth != 1 || info.resources.layers != 1 ||
++        info.num_samples != 1 || !info.num_bits || info.num_bits % 8 ||
++        vk::blockSize(info.pixel_format) != info.num_bits / 8 ||
++        vk::blockExtent(info.pixel_format) != std::array<uint8_t, 3>{1, 1, 1}) {
++        return plan;
++    }
++    const u64 capacity = std::min({u64(info.guest_size), destination_capacity, intermediate_capacity});
++    u64 previous_end = 0;
++    for (u32 mip = 0; mip < info.resources.levels; ++mip) {
++        const auto copy = CopyForMip(info, mip);
++        const auto& layout = info.mips_layout[mip];
++        const u64 copy_end = CopyEnd(info, copy);
++        const u64 tiled_end = u64(layout.offset) + layout.size;
++        const u64 padded_size = Multiply(Multiply(layout.pitch, layout.height), info.num_bits / 8);
++        const u64 needed = std::max({copy_end, tiled_end, Add(layout.offset, padded_size)});
++        plan.largest_copy_end = std::max(plan.largest_copy_end, copy_end);
++        // Thin1DThin's shader maps full 8x8 tiles and reads its linear source by global
++        // invocation index. Gaps, partial tiles and a pitch smaller than the copy are unsafe.
++        const bool fits = needed <= capacity && copy_end <= tiled_end &&
++                          layout.offset == previous_end && layout.size == padded_size &&
++                          layout.pitch >= copy.imageExtent.width &&
++                          layout.height >= copy.imageExtent.height &&
++                          layout.pitch % 8 == 0 && layout.height % 8 == 0 && layout.size != 0;
++        if (plan.omitted_mip == ~0u) {
++            if (fits) {
++                plan.copies[plan.count++] = copy;
++            } else {
++                plan.omitted_mip = mip;
++                plan.needed = needed;
++                plan.available = std::min(capacity, tiled_end);
++            }
++        }
++        previous_end = tiled_end;
++    }
++    plan.intermediate_bytes = TileImageBytes(info, plan.count);
++    plan.selected_fits = selected < plan.count;
++    return plan;
++}
++
++} // namespace VideoCore::UniformReadback
+-- 
+2.50.1.windows.1
+

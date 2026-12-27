@@ -1,0 +1,36 @@
+From 272e03275671f980e6633ff6ee5e7a6e43735370 Mon Sep 17 00:00:00 2001
+From: ChronoRixun <174843372+ChronoRixun@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 08:07:39 -0600
+Subject: [PATCH 48/68] Number box (keyboard type 4) starts at 1; the log names
+ the keyboard type
+
+---
+ src/runtime_services.c | 10 ++++++----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+
+diff --git a/src/runtime_services.c b/src/runtime_services.c
+index 53ae6ba..9699910 100644
+--- a/src/runtime_services.c
++++ b/src/runtime_services.c
+@@ -498,12 +498,14 @@ static ABI int32_t ime_init(const ImeParam *param, const void *extended) {
+         ime_complete(0,one);
+         return 0;
+     }
+-    /* An empty field starts with the player name (launcher) or "Hunter": a controller alone
+-     * can accept it (the port has no on-screen keyboard). */
++    /* An empty field starts with something a controller alone can accept (the port has no on-screen
++     * keyboard): "1" in a number field (ORBIS_IME_TYPE_NUMBER, such as a quantity), otherwise the
++     * player name (launcher) or "Hunter". A name in a number field could not be accepted as typed. */
+     const char *name=getenv("BB_USER_NAME");
+-    const char *start=initial[0] ? initial : name && *name ? name : "Hunter";
++    const char *start=initial[0] ? initial : param->type==4u ? "1" : name && *name ? name : "Hunter";
+     if (!bbgpu_text_input_begin(start,prompt[0] ? prompt : "Text")) ime_complete(0,start);
+-    else printf("Runtime: ImeDialog opened: shown on screen; keyboard Enter or Cross accepts, Esc or Circle cancels\n");
++    else printf("Runtime: ImeDialog opened (type %u): shown on screen; keyboard Enter or Cross accepts, Esc or Circle cancels\n",
++                (unsigned)param->type);
+     return 0;
+ }
+ static ABI int32_t ime_status(void) {
+-- 
+2.50.1.windows.1
+

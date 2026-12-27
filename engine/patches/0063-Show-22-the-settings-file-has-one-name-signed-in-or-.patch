@@ -1,0 +1,122 @@
+From 0604f375a85c1b77a6606ec9c6ef2b2b8eb9776a Mon Sep 17 00:00:00 2001
+From: ChronoRixun <174843372+ChronoRixun@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 18:15:57 -0600
+Subject: [PATCH 63/68] Show 22: the settings file has one name, signed in or
+ not
+
+---
+ src/account_names.h        | 14 ++++++++++++--
+ tests/test_account_names.c | 31 ++++++++++++++++++++++++-------
+ 2 files changed, 36 insertions(+), 9 deletions(-)
+
+diff --git a/src/account_names.h b/src/account_names.h
+index 451a79d..fa3b64d 100644
+--- a/src/account_names.h
++++ b/src/account_names.h
+@@ -9,12 +9,15 @@
+  * CONDITION: this has to be in the first public Show 22 version that signs in. From then on there is only one record.
+  * Anybody who already had a signed-in record would first need it moved (Show 23's account_files.h does that); on 12-26
+  * no public version had ever signed in, so nobody outside our own tests has one.
+- * BB_SHOW22_ONE_RECORD=0 turns it off. Same idea as Show 23's account_files.h. Included by runtime_file.c only. */
++ * BB_SHOW22_ONE_RECORD=0 turns it off. Same idea as Show 23's account_files.h.
++ * The settings file goes the same way, as its own step: US02_<number>.DAT becomes US02_0.DAT, so a setting changed
++ * signed out is still there signed in. It does not hold the number either. US02_483844907_ORT.DAT has the same name
++ * signed in and out and stays as it is. BB_SHOW22_ONE_SETTINGS=0 turns this step off. Included by runtime_file.c only. */
+ #ifndef BB_ACCOUNT_NAMES_H
+ #define BB_ACCOUNT_NAMES_H
+ #include <ctype.h>
+ 
+-static int account_record_on; /* set in runtime_file_configure_art */
++static int account_record_on, account_settings_on; /* set in runtime_file_configure_art */
+ 
+ /* Length of the account number at text: 1 to 16 hex digits, not all 0. Otherwise 0. */
+ static size_t account_number_length(const char *text) {
+@@ -26,9 +29,16 @@ static size_t account_number_length(const char *text) {
+ static void account_names_configure(const char *serial) {
+     const char *off = getenv("BB_SHOW22_ONE_RECORD");
+     account_record_on = !strcmp(serial, "CUSA29733") && !(off && !strcmp(off, "0"));
++    off = getenv("BB_SHOW22_ONE_SETTINGS");
++    account_settings_on = !strcmp(serial, "CUSA29733") && !(off && !strcmp(off, "0"));
+ }
+ /* The game's path, changed in place. */
+ static void account_names_redirect(char *guest, size_t size) {
++    if (account_settings_on && !strncasecmp(guest, "/download0/US02_", 16)) {
++        const size_t length = account_number_length(guest + 16);
++        if (length && !strcasecmp(guest + 16 + length, ".DAT")) snprintf(guest, size, "/download0/US02_0.DAT");
++        return;
++    }
+     if (!account_record_on || strncasecmp(guest, "/download0/10_", 14)) return;
+     const char *number = guest + 14;
+     const size_t length = account_number_length(number);
+diff --git a/tests/test_account_names.c b/tests/test_account_names.c
+index 1d25d22..14786c3 100644
+--- a/tests/test_account_names.c
++++ b/tests/test_account_names.c
+@@ -1,4 +1,5 @@
+-/* The signed-in name of the March to October record opens the signed-out record (Show 22, src/account_names.h).
++/* The signed-in names of the March to October record and of the settings file open the signed-out ones (Show 22,
++ * src/account_names.h).
+  *     account-names-test <empty folder> */
+ #define _GNU_SOURCE
+ #include "../src/runtime_file.c"
+@@ -63,11 +64,11 @@ static void clear(void) {
+     for (size_t i = 0; i < sizeof(names) / sizeof(*names); ++i) { host(path, sizeof(path), names[i]); remove(path); }
+     restart();
+ }
+-static void set_switch(const char *value) {
++static void set_switch(const char *name, const char *value) {
+ #ifdef _WIN32
+-    CHECK(!_putenv_s("BB_SHOW22_ONE_RECORD", value)); /* "" removes it */
++    CHECK(!_putenv_s(name, value)); /* "" removes it */
+ #else
+-    CHECK(value[0] ? !setenv("BB_SHOW22_ONE_RECORD", value, 1) : !unsetenv("BB_SHOW22_ONE_RECORD"));
++    CHECK(value[0] ? !setenv(name, value, 1) : !unsetenv(name));
+ #endif
+ }
+ #ifdef _WIN32
+@@ -95,12 +96,12 @@ int main(int argc, char **argv) {
+     runtime_file_configure_art("CUSA25016", "01.00");
+     CHECK(game_writes(offline, "campaign") == 8 && game_reads(signed_in, (char[32]){0}) == -ENOENT);
+     clear();
+-    set_switch("0");
++    set_switch("BB_SHOW22_ONE_RECORD", "0");
+     runtime_file_configure_art("CUSA29733", "01.00");
+     CHECK(game_writes(offline, "campaign") == 8 && game_reads(signed_in, (char[32]){0}) == -ENOENT);
+     CHECK(game_writes(signed_in, "other") == 5 && holds(signed_in, "other") && holds(offline, "campaign"));
+     clear();
+-    set_switch("");
++    set_switch("BB_SHOW22_ONE_RECORD", "");
+ 
+     /* WITH it (Show 22, the default). Only the signed-out record, as every player has it today: found signed in. */
+     runtime_file_configure_art("CUSA29733", "01.00");
+@@ -124,10 +125,26 @@ int main(int argc, char **argv) {
+     static const char *const alike[] = {"/download0/10_123456789ABCDEF_2", "/download0/110_123456789ABCDEF_0",
+         "/download0/10_123456789ABCDEF_0.BAK", "/download0/10_123456789ABCDEF_00", "/download0/GRANT_123456789ABCDEF_0",
+         "/download0/13_123456789ABCDEF_1", "/download0/10_00000_0", "/download0/10_XYZ_0", "/download0/10__0",
+-        "/download0/10_123456789ABCDEF01_0", "/download0/US02_123456789ABCDEF.DAT"};
++        "/download0/10_123456789ABCDEF01_0"};
+     for (size_t i = 0; i < sizeof(alike) / sizeof(*alike); ++i)
+         CHECK(game_writes(alike[i], "alike") == 5 && holds(alike[i], "alike") && holds(offline, "renamed"));
+     CHECK(!on_disk("/download0/10_0_2"));
++    /* The settings file: a setting changed signed out is there signed in, and the other way round. */
++    const char *settings = "/download0/US02_0.DAT", *settings_in = "/download0/US02_123456789ABCDEF.DAT";
++    CHECK(game_writes(settings, "difficulty 3") == 12 && reads(settings_in, "difficulty 3") && reads("/download0/us02_123456789abcdef.dat", "difficulty 3"));
++    CHECK(game_writes(settings_in, "difficulty 4") == 12 && holds(settings, "difficulty 4") && !on_disk(settings_in));
++    static const char *const kept[] = {"/download0/US02_483844907_ORT.DAT", "/download0/US02_123456789ABCDEF.BAK",
++        "/download0/US02_.DAT", "/download0/US02_0000.DAT", "/download0/US02_123456789ABCDEF_X.DAT",
++        "/download0/AUDIOUNLOCKABLES_123456789ABCDEF.DAT"};
++    for (size_t i = 0; i < sizeof(kept) / sizeof(*kept); ++i)
++        CHECK(game_writes(kept[i], "kept") == 4 && holds(kept[i], "kept") && holds(settings, "difficulty 4"));
++    /* Its own switch: off, the settings have two files again, the record stays one. */
++    set_switch("BB_SHOW22_ONE_SETTINGS", "0");
++    runtime_file_configure_art("CUSA29733", "01.00");
++    CHECK(game_writes(settings_in, "own") == 3 && holds(settings_in, "own") && holds(settings, "difficulty 4"));
++    CHECK(reads(signed_in, "renamed"));
++    set_switch("BB_SHOW22_ONE_SETTINGS", "");
++    runtime_file_configure_art("CUSA29733", "01.00");
+ #ifdef _WIN32
+     /* Held by another program: under the signed-in name it is the same as under the signed-out one today. The read
+      * fails, the default the game writes next is refused, the record stays as it was. */
+-- 
+2.50.1.windows.1
+

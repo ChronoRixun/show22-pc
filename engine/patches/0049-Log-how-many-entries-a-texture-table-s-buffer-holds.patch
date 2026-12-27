@@ -1,0 +1,47 @@
+From 4753dd3e799a1600b17fba56106fc6d27548e4c9 Mon Sep 17 00:00:00 2001
+From: ChronoRixun <174843372+ChronoRixun@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 07:02:02 -0600
+Subject: [PATCH 49/68] Log how many entries a texture table's buffer holds
+
+---
+ .../video_core/renderer_vulkan/vk_rasterizer.cpp  | 15 ++++++++++-----
+ 1 file changed, 10 insertions(+), 5 deletions(-)
+
+diff --git a/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp b/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
+index e46b80d..825c62b 100644
+--- a/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
++++ b/gpu/shadps4/video_core/renderer_vulkan/vk_rasterizer.cpp
+@@ -4676,11 +4676,14 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
+             const u32 count = image_desc.table_count;
+             // show23-gfx (e6129e40): only the entries the table's buffer holds (983 to 1,042 in
+             // Show 23, by match-up); the rest bind null instead of reading what follows it.
+-            u32 held = count;
+-            if (Show23Gfx::LargeTables() && stride != 0) {
++            u32 held = count, described = count;
++            if (stride != 0) {
+                 const u64 bytes = vsharp.GetSize();
+                 const u64 base = image_desc.table_base_dw * 4ull;
+-                held = bytes > base ? u32(std::min<u64>(count, (bytes - base) / stride)) : 0;
++                described = bytes > base ? u32(std::min<u64>(count, (bytes - base) / stride)) : 0;
++            }
++            if (Show23Gfx::LargeTables()) {
++                held = described;
+             }
+             const bool table_ok =
+                 vsharp.base_address != 0 && memory->IsValidGpuMapping(table, stride * held);
+@@ -4738,8 +4741,10 @@ void Rasterizer::BindTextures(const Shader::Info& stage, const PreparedStage* pr
+                                 "Table image: {} of {} entries bound (table {:#x}, {} held)",
+                                 bound, count, table, held);
+                 } else {
+-                    LOG_WARNING(Render_Vulkan, "Table image: {} of {} entries bound (table {:#x})",
+-                                bound, count, table);
++                    LOG_WARNING(Render_Vulkan,
++                                "Table image: {} of {} entries bound (table {:#x}), its buffer of "
++                                "{} bytes holds {}",
++                                bound, count, table, vsharp.GetSize(), described);
+                 }
+             }
+             image_descriptor_array_sizes.push_back(count);
+-- 
+2.50.1.windows.1
+

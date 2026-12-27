@@ -1,0 +1,255 @@
+From 3f38834208a37c94aca9cdfebfdc826f901b7619 Mon Sep 17 00:00:00 2001
+From: ChronoRixun <174843372+ChronoRixun@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 18:15:30 -0600
+Subject: [PATCH 62/68] Show 22: the March to October record has one name,
+ signed in or not
+
+---
+ gpu/CMakeLists.txt         |  11 +++
+ src/account_names.h        |  40 +++++++++++
+ src/runtime_file.c         |   3 +
+ tests/test_account_names.c | 144 +++++++++++++++++++++++++++++++++++++
+ 4 files changed, 198 insertions(+)
+ create mode 100644 src/account_names.h
+ create mode 100644 tests/test_account_names.c
+
+diff --git a/gpu/CMakeLists.txt b/gpu/CMakeLists.txt
+index b53c3b5..8a847ab 100644
+--- a/gpu/CMakeLists.txt
++++ b/gpu/CMakeLists.txt
+@@ -490,3 +490,14 @@ endif()
+ add_executable(light-constants-test EXCLUDE_FROM_ALL ../tests/test_light_constants.cpp)
+ target_include_directories(light-constants-test PRIVATE shim shadps4)
+ target_compile_options(light-constants-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
++
++# The signed-in name of the March to October record opens the signed-out record (Show 22, src/account_names.h).
++add_executable(account-names-test EXCLUDE_FROM_ALL ../tests/test_account_names.c)
++set_target_properties(account-names-test PROPERTIES C_STANDARD 11 C_EXTENSIONS OFF)
++target_compile_options(account-names-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
++target_include_directories(account-names-test PRIVATE ../src)
++target_link_libraries(account-names-test PRIVATE -pthread)
++if (WIN32)
++    target_sources(account-names-test PRIVATE ../src/compat_win.c)
++    target_link_libraries(account-names-test PRIVATE bcrypt)
++endif()
+diff --git a/src/account_names.h b/src/account_names.h
+new file mode 100644
+index 0000000..451a79d
+--- /dev/null
++++ b/src/account_names.h
+@@ -0,0 +1,40 @@
++/* One March to October record, signed in or not (Show 22, CUSA29733).
++ * The game names its record /download0/10_<number>_0 and _1. Signed out the number is 0; signed in it is the account
++ * number. A campaign begun signed out is not in the signed-in record, and the game marks it "can not be authenticated by
++ * this console" for good: no Bonus XP any more (seen on PC B 12-26). Every public version so far plays signed out, so
++ * everybody's record has the 0 name. Signed in, the record is opened under that name too: 10_<number>_0/_1 with any
++ * number other than 0 becomes 10_0_0/_1. Only the name changes; the record does not hold the number (checked in 14
++ * folders, 12-26). Every other numbered file keeps its own name, above all GRANT_ (XP earned signed out must not go to
++ * the account). The log still shows the name the game asked for.
++ * CONDITION: this has to be in the first public Show 22 version that signs in. From then on there is only one record.
++ * Anybody who already had a signed-in record would first need it moved (Show 23's account_files.h does that); on 12-26
++ * no public version had ever signed in, so nobody outside our own tests has one.
++ * BB_SHOW22_ONE_RECORD=0 turns it off. Same idea as Show 23's account_files.h. Included by runtime_file.c only. */
++#ifndef BB_ACCOUNT_NAMES_H
++#define BB_ACCOUNT_NAMES_H
++#include <ctype.h>
++
++static int account_record_on; /* set in runtime_file_configure_art */
++
++/* Length of the account number at text: 1 to 16 hex digits, not all 0. Otherwise 0. */
++static size_t account_number_length(const char *text) {
++    size_t length = 0;
++    int nonzero = 0;
++    while (length < 17 && isxdigit((unsigned char)text[length])) nonzero |= text[length++] != '0';
++    return length <= 16 && nonzero ? length : 0;
++}
++static void account_names_configure(const char *serial) {
++    const char *off = getenv("BB_SHOW22_ONE_RECORD");
++    account_record_on = !strcmp(serial, "CUSA29733") && !(off && !strcmp(off, "0"));
++}
++/* The game's path, changed in place. */
++static void account_names_redirect(char *guest, size_t size) {
++    if (!account_record_on || strncasecmp(guest, "/download0/10_", 14)) return;
++    const char *number = guest + 14;
++    const size_t length = account_number_length(number);
++    if (length && number[length] == '_' && (number[length + 1] == '0' || number[length + 1] == '1') && !number[length + 2]) {
++        const char copy = number[length + 1];
++        snprintf(guest, size, "/download0/10_0_%c", copy);
++    }
++}
++#endif
+diff --git a/src/runtime_file.c b/src/runtime_file.c
+index 9030800..1dbab1e 100644
+--- a/src/runtime_file.c
++++ b/src/runtime_file.c
+@@ -77,7 +77,9 @@ static void report_art_overlay(void) {
+         printf("Show 20 art overlay: hits=%zu\n",__atomic_load_n(&art_overlay_opens,__ATOMIC_RELAXED));
+ }
+ 
++#include "account_names.h"
+ void runtime_file_configure_art(const char *serial,const char *version) {
++    account_names_configure(serial);
+     const char *root=getenv("BB_SHOW20_OVERLAY_DIR");
+     if (!root || !*root || strcmp(serial,"CUSA17357") || strcmp(version,"01.00")) return;
+     HostStat st;
+@@ -167,6 +169,7 @@ static int translate_base(const char *guest,char *out,size_t size) {
+     else snprintf(buffer,sizeof(buffer),"%s",guest);
+     for (const char *p=buffer;(p=strstr(p,".."));p+=2)
+         if ((p==buffer || p[-1]=='/') && (p[2]==0 || p[2]=='/')) return EACCES;
++    account_names_redirect(buffer,sizeof(buffer));
+     pthread_mutex_lock(&lock);
+     size_t best=0; const Mount *m=NULL;
+     for (size_t i=0;i<mount_count;++i) {
+diff --git a/tests/test_account_names.c b/tests/test_account_names.c
+new file mode 100644
+index 0000000..1d25d22
+--- /dev/null
++++ b/tests/test_account_names.c
+@@ -0,0 +1,144 @@
++/* The signed-in name of the March to October record opens the signed-out record (Show 22, src/account_names.h).
++ *     account-names-test <empty folder> */
++#define _GNU_SOURCE
++#include "../src/runtime_file.c"
++
++#define CHECK(condition) do { if (!(condition)) { \
++    fprintf(stderr, "Account names regression, line %d: %s\n", __LINE__, #condition); exit(1); \
++} } while (0)
++
++int32_t *runtime_errno(void) { static int32_t error; return &error; }
++int runtime_show20_enabled(void) { return 0; }
++int32_t runtime_guest_errno(int error) { return error; }
++uintptr_t runtime_lookup(const RuntimeExport *table, size_t count, const char *name) {
++    for (size_t i = 0; i < count; ++i)
++        if (!strcmp(table[i].name, name)) return (uintptr_t)table[i].function;
++    return 0;
++}
++
++enum { READ = 0, WRITE = 1 | 0x200 | 0x400 }; /* fopen "rb" and "wb" */
++static char user[900];
++static void restart(void) { atomic_store(&plain_files, NULL); atomic_store(&plain_closed, 0); }
++static void host(char *out, size_t size, const char *guest) { snprintf(out, size, "%s%s", user, guest); }
++static int64_t game_reads(const char *guest, char *out) {
++    int64_t fd = do_open(guest, READ, 0), n;
++    if (fd < 0) return fd;
++    memset(out, 0, 32);
++    n = do_read((int)fd, out, 31);
++    runtime_file_close((int)fd);
++    return n;
++}
++static int64_t game_writes(const char *guest, const char *text) {
++    int64_t fd = do_open(guest, WRITE, 0644), n;
++    if (fd < 0) return fd;
++    n = do_write((int)fd, text, strlen(text));
++    runtime_file_close((int)fd);
++    return n;
++}
++/* Past the engine: what is really on the disk, under exactly this name. */
++static int on_disk(const char *guest) {
++    char path[1000];
++    host(path, sizeof(path), guest);
++    FILE *f = fopen(path, "rb");
++    if (f) fclose(f);
++    return f != NULL;
++}
++static int holds(const char *guest, const char *text) {
++    char path[1000], bytes[32];
++    host(path, sizeof(path), guest);
++    FILE *f = fopen(path, "rb");
++    if (!f) return 0;
++    size_t n = fread(bytes, 1, sizeof(bytes), f);
++    fclose(f);
++    return n == strlen(text) && !memcmp(bytes, text, n);
++}
++static int reads(const char *guest, const char *text) {
++    char bytes[32];
++    return game_reads(guest, bytes) == (int64_t)strlen(text) && !strcmp(bytes, text);
++}
++static void clear(void) {
++    static const char *const names[] = {"/download0/10_0_0", "/download0/10_0_1", "/download0/10_123456789ABCDEF_0",
++                                        "/download0/10_123456789ABCDEF_1"};
++    char path[1000];
++    for (size_t i = 0; i < sizeof(names) / sizeof(*names); ++i) { host(path, sizeof(path), names[i]); remove(path); }
++    restart();
++}
++static void set_switch(const char *value) {
++#ifdef _WIN32
++    CHECK(!_putenv_s("BB_SHOW22_ONE_RECORD", value)); /* "" removes it */
++#else
++    CHECK(value[0] ? !setenv("BB_SHOW22_ONE_RECORD", value, 1) : !unsetenv("BB_SHOW22_ONE_RECORD"));
++#endif
++}
++#ifdef _WIN32
++static HANDLE hold(const char *guest) {
++    char path[1000];
++    host(path, sizeof(path), guest);
++    HANDLE held = CreateFileA(path, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
++    CHECK(held != INVALID_HANDLE_VALUE);
++    return held;
++}
++#endif
++
++int main(int argc, char **argv) {
++    CHECK(argc == 2);
++    char app0[900];
++    snprintf(app0, sizeof(app0), "%s/app0", argv[1]);
++    snprintf(user, sizeof(user), "%s/user", argv[1]);
++    CHECK(!mkdir(argv[1], 0755) || errno == EEXIST);
++    CHECK(!mkdir(app0, 0755));
++    runtime_file_configure(app0, user);
++    const char *offline = "/download0/10_0_0", *signed_in = "/download0/10_123456789ABCDEF_0";
++
++    /* WITHOUT the redirect (another game, or switched off): the two names are two records, as before. This is how a
++     * campaign begun signed out gets lost signed in. */
++    runtime_file_configure_art("CUSA25016", "01.00");
++    CHECK(game_writes(offline, "campaign") == 8 && game_reads(signed_in, (char[32]){0}) == -ENOENT);
++    clear();
++    set_switch("0");
++    runtime_file_configure_art("CUSA29733", "01.00");
++    CHECK(game_writes(offline, "campaign") == 8 && game_reads(signed_in, (char[32]){0}) == -ENOENT);
++    CHECK(game_writes(signed_in, "other") == 5 && holds(signed_in, "other") && holds(offline, "campaign"));
++    clear();
++    set_switch("");
++
++    /* WITH it (Show 22, the default). Only the signed-out record, as every player has it today: found signed in. */
++    runtime_file_configure_art("CUSA29733", "01.00");
++    CHECK(game_writes(offline, "campaign") == 8 && reads(signed_in, "campaign"));
++    /* Written signed in, it is the same record signed out, and in a version without the redirect (0.1.2). */
++    CHECK(game_writes(signed_in, "played on") == 9 && holds(offline, "played on") && !on_disk(signed_in));
++    CHECK(reads(offline, "played on"));
++    /* Both copies, any spelling of the number, any number but 0. */
++    CHECK(game_writes("/download0/10_123456789abcdef_1", "second") == 6 && holds("/download0/10_0_1", "second"));
++    CHECK(reads("/download0/10_7FFFFFFF_1", "second") && reads("/download0/10_1_0", "played on"));
++    /* Asking whether it is there, renaming and deleting go to the same file. */
++    GuestStat st;
++    CHECK(!do_stat(signed_in, &st) && !do_access(signed_in, 0));
++    CHECK(game_writes("/download0/TEMP", "renamed") == 7 && !do_rename("/download0/TEMP", signed_in));
++    CHECK(holds(offline, "renamed") && !on_disk(signed_in) && !on_disk("/download0/TEMP"));
++    CHECK(!do_rename(signed_in, "/download0/MOVED") && holds("/download0/MOVED", "renamed") && !on_disk(offline));
++    CHECK(do_stat(signed_in, &st) == -ENOENT && game_reads(signed_in, (char[32]){0}) == -ENOENT);
++    CHECK(!do_rename("/download0/MOVED", offline) && game_writes("/download0/10_123456789ABCDEF_1", "x") == 1);
++    CHECK(!path_op("/download0/10_123456789ABCDEF_1", 2, 0) && !on_disk("/download0/10_0_1") && holds(offline, "renamed"));
++    /* Names that only look alike stay as they are. */
++    static const char *const alike[] = {"/download0/10_123456789ABCDEF_2", "/download0/110_123456789ABCDEF_0",
++        "/download0/10_123456789ABCDEF_0.BAK", "/download0/10_123456789ABCDEF_00", "/download0/GRANT_123456789ABCDEF_0",
++        "/download0/13_123456789ABCDEF_1", "/download0/10_00000_0", "/download0/10_XYZ_0", "/download0/10__0",
++        "/download0/10_123456789ABCDEF01_0", "/download0/US02_123456789ABCDEF.DAT"};
++    for (size_t i = 0; i < sizeof(alike) / sizeof(*alike); ++i)
++        CHECK(game_writes(alike[i], "alike") == 5 && holds(alike[i], "alike") && holds(offline, "renamed"));
++    CHECK(!on_disk("/download0/10_0_2"));
++#ifdef _WIN32
++    /* Held by another program: under the signed-in name it is the same as under the signed-out one today. The read
++     * fails, the default the game writes next is refused, the record stays as it was. */
++    restart();
++    HANDLE held = hold(offline);
++    CHECK(game_reads(signed_in, (char[32]){0}) < 0);
++    CloseHandle(held);
++    CHECK(game_writes(signed_in, "default") == -EACCES && holds(offline, "renamed") && !on_disk(signed_in));
++    restart();
++    CHECK(reads(signed_in, "renamed"));
++#endif
++    printf("account-names-test: all passed\n");
++    return 0;
++}
+-- 
+2.50.1.windows.1
+

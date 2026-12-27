@@ -1,0 +1,34 @@
+From fa73bc90b0525cdf358da3e6e61e8f2670408a23 Mon Sep 17 00:00:00 2001
+From: ChronoRixun <174843372+ChronoRixun@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 13:35:06 -0600
+Subject: [PATCH 59/68] TileImage download check: promoted guest depth stays
+ measured by GuestCopyFits
+
+---
+ gpu/shadps4/video_core/texture_cache/tile_manager.cpp | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/gpu/shadps4/video_core/texture_cache/tile_manager.cpp b/gpu/shadps4/video_core/texture_cache/tile_manager.cpp
+index 1719b1e..32b0aeb 100644
+--- a/gpu/shadps4/video_core/texture_cache/tile_manager.cpp
++++ b/gpu/shadps4/video_core/texture_cache/tile_manager.cpp
+@@ -356,10 +356,14 @@ bool TileManager::TileImage(Image& in_image, std::span<vk::BufferImageCopy> buff
+ 
+     const auto staging = runtime.GetStagingPool().Request(bytes, MemoryType::DeviceLocal);
+     const auto& actual = in_image.backing->image.image_ci;
++    // Promoted guest depth (stored wider than the guest's format) is converted to the guest's size by the
++    // download itself and already measured by GuestCopyFits above; measuring it with the wider format would
++    // refuse depth readbacks that work today.
++    const bool promoted = runtime.PromotedGuestDepth(in_image);
+     for (const auto& copy : buffer_copies) {
+         if ((uniform && actual.format != info.pixel_format) ||
+-            !Vulkan::CopyBounds::ImageDownloadFits(copy, actual, staging.buffer->SizeBytes(),
+-                                                  staging.offset, staging.size)) {
++            (!promoted && !Vulkan::CopyBounds::ImageDownloadFits(copy, actual, staging.buffer->SizeBytes(),
++                                                                staging.offset, staging.size))) {
+             static std::atomic<u32> reports{};
+             if (reports.fetch_add(1, std::memory_order_relaxed) < 40) {
+                 std::printf("Copy check: left out TileImage download: guest 0x%llx %ux%u %s; "
+-- 
+2.50.1.windows.1
+
