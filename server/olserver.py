@@ -10483,7 +10483,11 @@ def summary_response(teams, record=None, innings=0, scores=None, errors=None, cr
     won = bool(winner and teams[winner]['owner_id'] == ACCOUNT_ID)
     lost = bool(loser and teams[loser]['owner_id'] == ACCOUNT_ID)
     mode_label = 'Play vs. CPU' if casual is None else casual.get('label', 'Casual')
-    attrs = dict(SUMMARY_DEFAULTS, game_type=mode_label, created_at=created_at,
+    # FRONTEND 0x3e2854 prints created_at as it is: send the UTC date, as Mini Seasons and Conquest already do
+    # (a Unix time showed as '1798441680' beside 'Play vs. CPU', PC B 12-28). Saved times stay Unix seconds.
+    created = (datetime.datetime.fromtimestamp(created_at, datetime.timezone.utc).date().isoformat()
+               if created_at else '')
+    attrs = dict(SUMMARY_DEFAULTS, game_type=mode_label, created_at=created,
                  sub_mode=record['sub_mode'] if record else 0, home_won=int(winner == 'home'),
                  is_ai_game=str(casual is None).lower(), is_winning_team=str(won).lower(),
                  winning_team=teams[winner]['name'] if winner else '', display_index=0,
