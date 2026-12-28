@@ -11037,7 +11037,10 @@ def mini_enter(state, query):
                         streak=(f'W{streak}' if streak > 0 else f'L{-streak}') if streak else '-',
                         next_opp=teams[next_slots[slot]]['abbreviation'] if slot in next_slots else '-',
                         known=int(known), eliminated=int(eliminated),
-                        ms_rxm8cf=MINI_OWNERS[slot], ms_aerqklm=0)  # native account and park hashes
+                        ms_rxm8cf=MINI_OWNERS[slot], ms_aerqklm=0,  # native account and park hashes (Show 23)
+                        # Show 22 reads the attribute NAMES (accessor 0x1594790 compares the name's bytes):
+                        # teamPlayerId at 0x8dc4bb, stadiumId at 0x8de234 (mini-seasons-panel.md, 12-22).
+                        teamPlayerId=MINI_OWNERS[slot], stadiumId=0)
         for other, (head_wins, head_losses) in enumerate(versus[slot], 1):
             row.set(f'team{other}Record', f'{head_wins}-{head_losses}')
     schedule = mini_node(mini, 'schedule')

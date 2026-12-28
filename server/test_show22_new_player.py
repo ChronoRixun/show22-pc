@@ -79,6 +79,21 @@ class Show22NewPlayer(unittest.TestCase):
         _, kind = self.server['program_moment_launch'](moment)
         self.assertEqual(kind, 'refused')
 
+    def test_mini_seasons_team_rows_carry_show_22_names(self):
+        """Show 22 reads teamPlayerId and stadiumId by name; r6 sent only Show 23's hash aliases."""
+        self.ok('arena_team.universal_profile_stats', {'player_id': self.server['ACCOUNT_ID']})
+        reply = self.ok('arena_mini_season.enter', {'start_new': 0})
+        rows = reply.findall('mini_season/team')
+        self.assertEqual(len(rows), 8)
+        owners = self.server['MINI_OWNERS']
+        for row in rows:
+            with self.subTest(index=row.get('index')):
+                owner = str(owners[int(row.get('index'))])
+                self.assertEqual((row.get('teamPlayerId'), row.get('stadiumId')), (owner, '0'))
+                self.assertEqual((row.get('ms_rxm8cf'), row.get('ms_aerqklm')), (owner, '0'))
+        self.assertEqual(reply.find("mini_season/team[@index='0']").get('teamPlayerId'),
+                         str(self.server['ACCOUNT_ID']))
+
 
 if __name__ == '__main__':
     unittest.main()
