@@ -6306,12 +6306,16 @@ def program_moment_launch(moment):
     if item_id := moment.get('player_item_id'):
         card = card_by_id(item_id)
         mode, _, _ = MOMENT_OBJECTIVES[moment.get('objective', 'walk_off')]
-        if (not card or not card.get('roster_player_id') or card['team_id'] != club
-                or (mode == 'pitching' and card['display_position'] != 'SP')
-                or (mode == 'batting' and not FIELD_NUMBER.get(card['display_position']))):
-            return envelope(status=1, message='The local Moment needs its featured player card.'), 'refused'
-        # Singles starts at batting and starting-rotation slot zero.
-        featured = {**card, 'lineup_ord': -1} if mode == 'batting' else card
+        # Without the special-card import the featured card is not in the catalogue: the Moment then plays with
+        # the club's own team from the disc, as every Moment of Shows 23 and 24 does (new player, 12-28).
+        # A card that is there but does not fit still refuses, so a content error stays visible.
+        if card is not None:
+            if (not card.get('roster_player_id') or card['team_id'] != club
+                    or (mode == 'pitching' and card['display_position'] != 'SP')
+                    or (mode == 'batting' and not FIELD_NUMBER.get(card['display_position']))):
+                return envelope(status=1, message='The local Moment needs its featured player card.'), 'refused'
+            # Singles starts at batting and starting-rotation slot zero.
+            featured = {**card, 'lineup_ord': -1} if mode == 'batting' else card
     squad = cpu_squad(club, featured=featured)
     if tuple(map(len, squad)) != (8, 1, 4, 5, 8):
         return envelope(status=1, message='The local Moment roster needs 26 players.'), 'refused'
