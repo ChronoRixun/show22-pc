@@ -71,6 +71,29 @@ class Show22NewPlayer(unittest.TestCase):
                 refused[moment['name']] = root.findtext('status/message')
         self.assertEqual((len(started), refused), (7, {}))
 
+    def test_each_moment_team_wears_its_own_clubs_uniform(self):
+        """Show 22 finds a stock kit as (club's first row + kit) in its per-club table (0x197dc3b-0x197dc5d: row =
+        CLUB_ROWS[club] + kit, entry = TABLE + row * 40), so the value carries the club in its low 32 bits and the
+        kit WITHIN that club (packed_uniform). Show 24's trap (a club-relative number read from the list of all
+        uniforms: Baltimore for 26 of 27 clubs) cannot happen with this format; this keeps every Moment club on it."""
+        moments = list(self.server['active_title_content']().moments.values())
+        clubs = set()
+        for moment in moments:
+            club, opponent = moment['user_club'], moment['opponent_club']
+            clubs |= {club, opponent}
+            root, kind = self.call('singles_mission.view_teams', {'team_ids': str(moment['team_id'])})
+            self.assertEqual(kind, 'moment roster')
+            team = root.find('response/arena_team')
+            other = self.ok('arena_team.view', {'team_id': opponent, 'squad_type': 0}).find('arena_team')
+            for side, wearer, wanted in (('mine', team, club), ('opponent', other, opponent)):
+                with self.subTest(moment=moment['name'], side=side):
+                    home, away = (int(wearer.get(f'{s}_uniform_team_id')) for s in ('home', 'away'))
+                    self.assertEqual((home & 0xffffffff, away & 0xffffffff), (wanted, wanted))
+                    self.assertEqual((home >> 32 & 0xff, away >> 32 & 0xff),
+                                     (self.server['HOME_KIT'], self.server['ROAD_KIT'][wanted]))
+            self.assertEqual(team.get('jersey_team_id'), str(club))
+        self.assertGreater(len(clubs), 1)
+
     def test_a_present_but_wrong_featured_card_still_refuses(self):
         # The club's team stands in only for a card that is not there; a content error stays visible.
         moment = dict(next(iter(self.server['active_title_content']().moments.values())))
