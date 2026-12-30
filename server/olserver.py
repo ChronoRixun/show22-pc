@@ -6156,11 +6156,12 @@ def showdown_banked_runs(run):
     return sum(moment.banked_runs for moment, won in zip(showdown_moments(run), run.get('moment_results', ())) if won)
 
 
-def showdown_blue_criteria(field, threshold, actor=-1, *, mode='batting'):
+def showdown_blue_criteria(field, threshold, actor=-1, *, mode='batting', pre='Reach ', post=None):
     # The native sender copies this id into the result row (0x9eaa30).
     # The ordinary evaluator selects team or player stats separately (0xa7d8f6).
+    suffix = f' {field}' if post is None else post
     row = dict(mode=mode, field=field, condition='>=', value=threshold, id=actor,
-               pre='Reach ', post=f' {field}', post_singular=f' {field}')
+               pre=pre, post=suffix, post_singular=suffix)
     return json.dumps(dict(stat_binder=0, stat_conditions=[row]))
 
 
@@ -6279,8 +6280,9 @@ def program_moment_definition(parent, moment, situation, *, order=0):
     mode, field, target = MOMENT_OBJECTIVES[objective]
     # A batting Moment ends after its length (DurationData, shown as "LENGTH: 3 OUTS"). Sent as a losing rule too,
     # the game listed it as a second goal, "Reach 3 OUTS" (tour 5, 12-22), which reads as if outs were wanted.
-    losing = (showdown_blue_criteria('RUNS', 1, mode='pitching') if mode == 'pitching'
-              else json.dumps(dict(stat_binder=0, stat_conditions=[])))   # not yet seen in the game
+    # The checklist shows the limit alongside the goal. One run still triggers the loss.
+    losing = (showdown_blue_criteria('RUNS', 1, mode='pitching', pre='Allow fewer than ', post=' run')
+              if mode == 'pitching' else json.dumps(dict(stat_binder=0, stat_conditions=[])))
     mini_node(parent, 'SinglesMission', Id=moment['id'], GroupId=moment['group_id'], SetsId=moment['set_id'],
               Name=moment['name'], Description=moment['description'], Large_Texture=authored_texture(moment['texture_name']),
               Order=order, StartDate=0, EndDate=0, Timed='false', TimeText='', Repeatable='true', NumGames=1,
