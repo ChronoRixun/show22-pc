@@ -6310,9 +6310,13 @@ def program_moment_launch(moment):
     if item_id := moment.get('player_item_id'):
         card = card_by_id(item_id)
         mode, _, _ = MOMENT_OBJECTIVES[moment.get('objective', 'walk_off')]
-        # Without the special-card import the featured card is not in the catalogue: the Moment then plays with
-        # the club's own team from the disc, as every Moment of Shows 23 and 24 does (new player, 12-28).
-        # A card that is there but does not fit still refuses, so a content error stays visible.
+        # Megill's Topps Now and disc Live cards share Mets starter 17981. Keep the club
+        # fallback if neither is available, and still reject a malformed featured card.
+        if card is None and item_id == 53915 and mode == 'pitching' and club == 17:
+            live = card_by_id(1017981)
+            if (live and live.get('roster_player_id') == 17981 and live.get('team_id') == club
+                    and live.get('display_position') == 'SP'):
+                card = live
         if card is not None:
             if (not card.get('roster_player_id') or card['team_id'] != club
                     or (mode == 'pitching' and card['display_position'] != 'SP')
