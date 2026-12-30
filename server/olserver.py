@@ -16,7 +16,7 @@
 # Optional public catalogue: python server\olserver.py import-cards --install <folder> [--pictures]
 # The install launcher passes --show23-local-ca with the ca.pem from data\profiles\default\server.
 # Development runs keep their own working folder outside the install layout.
-import asyncio, base64, csv, datetime, hashlib, io, json, math, os, random, re, secrets, ssl, stat, struct, sys, tempfile, time, zipfile, zlib
+import asyncio, base64, codecs, csv, datetime, hashlib, io, json, math, os, random, re, secrets, ssl, stat, struct, sys, tempfile, time, zipfile, zlib
 import xml.etree.ElementTree as ET
 from collections import ChainMap, Counter
 from functools import lru_cache
@@ -210,6 +210,20 @@ class Writer:
         return self
 
 
+# Head filenames use the roster's single-byte spelling for these letters.
+ROSTER_LETTERS = 'ÑÁÉÍÓÚñáéíóú'
+
+
+def roster_letter(error):
+    letter = chr(error.object[error.start])
+    if letter in ROSTER_LETTERS:
+        return letter, error.start + 1
+    return '\ufffd', error.end
+
+
+codecs.register_error('show22_roster_letter', roster_letter)
+
+
 class Reader:
     def __init__(self, data):
         self.d = data
@@ -237,7 +251,7 @@ class Reader:
     def u64(self):
         return struct.unpack('<Q', self.take(8))[0]
 
-    def string(self, check_length=False):
+    def string(self, check_length=False, *, errors='replace'):
         n = self.u32()
         if n == 0:
             return ''
@@ -252,7 +266,7 @@ class Reader:
                 raise ValueError('unterminated string length')
         if check_length and m != n:
             raise ValueError('mismatched string lengths')
-        return self.take(m).decode('utf-8', 'replace')
+        return self.take(m).decode('utf-8', errors)
 
     def blob(self):
         return self.take(self.u32())
@@ -412,7 +426,25 @@ def parse_service_request(body):
     return out
 
 
+def team_reply_bytes(body):
+    """Change only the names used to find heads, before the writer counts bytes."""
+    chunks, start = [], 0
+    fields = re.compile(r'(?<=\s)(?:first_name|last_name)="([^"]*)"')
+    for player in re.finditer(r'<arena_player\s[^>]*>', body):
+        for field in fields.finditer(body, player.start(), player.end()):
+            value = field[1]
+            if value.isascii() or any(not (c.isascii() or c in ROSTER_LETTERS) for c in value):
+                continue
+            chunks.append(body[start:field.start(1)].encode('utf-8'))
+            chunks.append(value.encode('latin-1'))
+            start = field.end(1)
+    chunks.append(body[start:].encode('utf-8'))
+    return b''.join(chunks)
+
+
 def build_service_response(req_id, name, body):
+    if isinstance(body, str) and '<arena_player ' in body:
+        body = team_reply_bytes(body)
     return frame('olServiceResponse', Writer().u32(req_id).string(name).string(body))
 
 
@@ -10564,7 +10596,7 @@ def decode_summary_record(data, *, include_stats=False, include_outs=False):
                   players=players, ids=ids, scheduled=scheduled, totals=totals,
                   fielding_errors={side: stats[TEAM_STAT_WORDS['errors']]
                                    for side, stats in aggregates.items()},
-                  log=r.string(check_length=True))
+                  log=r.string(check_length=True, errors='show22_roster_letter'))
     if include_stats or include_outs:
         stats = decode_game_stats(r, aggregates, ids, record, validate_only=not include_stats,
                                   include_outs=include_outs)
