@@ -2205,7 +2205,7 @@ def authored_program_goals(parent, program, saved, missions, current_stage, *, i
             group = mini_node(stage, 'goals', id=link['group_id'], name='Moments', description=desc,
                               type=1, is_group=1, is_complete=won, type_tab=0, tickets=0, mode_name='Moments')
             row = mini_node(group, 'goal', id=moment['id'], type=1, type_tab=0, mode_name='Moments',
-                            name=moment['name'], description=moment['description'], is_complete=won,
+                            name=moment['name'], description=moment_description(moment), is_complete=won,
                             tickets=credit['points'], progress_current=won, progress_max=1,
                             mission_criteria_id=0, preview_count=0, stat='Games')
             ET.SubElement(row, 'items')
@@ -6284,7 +6284,8 @@ def program_moment_definition(parent, moment, situation, *, order=0):
     losing = (showdown_blue_criteria('RUNS', 1, mode='pitching', pre='Allow fewer than ', post=' run')
               if mode == 'pitching' else json.dumps(dict(stat_binder=0, stat_conditions=[])))
     mini_node(parent, 'SinglesMission', Id=moment['id'], GroupId=moment['group_id'], SetsId=moment['set_id'],
-              Name=moment['name'], Description=moment['description'], Large_Texture=authored_texture(moment['texture_name']),
+              Name=moment['name'], Description=moment_description(moment),
+              Large_Texture=authored_texture(moment['texture_name']),
               Order=order, StartDate=0, EndDate=0, Timed='false', TimeText='', Repeatable='true', NumGames=1,
               RewardsXp=0, RewardsStubs=moment['stubs'], RewardsItem=0,
               UnlockCriteriaInitialState=2, UnlockCriteriaType=0, UnlockCriteriaDesc='', UnlockCriteriaDetail='{}',
@@ -6304,7 +6305,7 @@ def program_moment_situation(parent, moment, situation):
     mini_node(parent, 'Situation', id=situation['id'], data=json.dumps(data))
 
 
-def program_moment_launch(moment):
+def program_moment_squad(moment):
     club = moment['user_club']
     featured = None
     if item_id := moment.get('player_item_id'):
@@ -6321,10 +6322,47 @@ def program_moment_launch(moment):
             if (not card.get('roster_player_id') or card['team_id'] != club
                     or (mode == 'pitching' and card['display_position'] != 'SP')
                     or (mode == 'batting' and not FIELD_NUMBER.get(card['display_position']))):
-                return envelope(status=1, message='The local Moment needs its featured player card.'), 'refused'
+                return None
             # Singles starts at batting and starting-rotation slot zero.
             featured = {**card, 'lineup_ord': -1} if mode == 'batting' else card
-    squad = cpu_squad(club, featured=featured)
+    return cpu_squad(club, featured=featured)
+
+
+MOMENT_PLAYER_NAMES = {53915: 'Tylor Megill', 53925: 'Anthony Rizzo', 28970: 'Babe Ruth'}
+
+
+def moment_description(row, moments=None):
+    # Keep the authored text intact for the next session, including after a card import.
+    text = row['description']
+    if moments is None:
+        moments = (row,)
+    for moment in moments:
+        item_id = moment.get('player_item_id')
+        name = MOMENT_PLAYER_NAMES.get(item_id)
+        if not name or name not in text:
+            continue
+        if card_by_id(item_id) is not None:
+            return text
+        squad = program_moment_squad(moment)
+        pitching = MOMENT_OBJECTIVES[moment.get('objective', 'walk_off')][0] == 'pitching'
+        replacement = 'the starter' if pitching else 'the leadoff hitter'
+        if squad:
+            lineup, dh, _, starters, _ = squad
+            # Show 22 used the no-DH order in both recorded Yankees lineups.
+            players = starters if pitching else team_batting_orders(lineup, dh)[1]
+            if players:
+                return text.replace(name, players[0]['name'])
+        if text.startswith(name):
+            replacement = replacement[:1].upper() + replacement[1:]
+        return text.replace(name, replacement)
+    return text
+
+
+def program_moment_launch(moment):
+    club = moment['user_club']
+    squad = program_moment_squad(moment)
+    if squad is None:
+        return envelope(status=1, message='The local Moment needs its featured player card.'), 'refused'
     if tuple(map(len, squad)) != (8, 1, 4, 5, 8):
         return envelope(status=1, message='The local Moment roster needs 26 players.'), 'refused'
     team = dict(cpu_team(club), id=moment['team_id'])
@@ -6498,7 +6536,8 @@ def moment_browser_reply(method, query, content):
         return None
     response = ET.Element('response')
     if method == 'get_checksum':
-        definitions = (groups, content.moments, content.situations)
+        shown = {mid: dict(row, description=moment_description(row)) for mid, row in content.moments.items()}
+        definitions = (groups, shown, content.situations)
         checksum = hashlib.sha256(json.dumps(definitions, sort_keys=True).encode()).hexdigest()
         mini_node(response, 'Checksum', value=checksum)
     elif method == 'get_groups_list':
@@ -6507,7 +6546,8 @@ def moment_browser_reply(method, query, content):
         container = ET.SubElement(response, 'SinglesMissionGroups')
         for group in moment_browser_index(groups, query, 'group_ids'):
             texture = authored_texture(group['texture_name'])
-            mini_node(container, 'Group', id=group['id'], name=group['name'], Description=group['description'],
+            mini_node(container, 'Group', id=group['id'], name=group['name'],
+                      Description=moment_description(group, content.moments.values()),
                       textureLarge=texture, textureSmall=texture, unlockCriteriaInitialState=2, unlockCriteriaType=0,
                       unlockCriteriaDesc='', unlockCriteriaDetail='{}',
                       TimeText='', EndDate=0)
@@ -6517,7 +6557,8 @@ def moment_browser_reply(method, query, content):
             for row in group['sets'].values():
                 texture = authored_texture(row['texture_name'])
                 mini_node(container, 'Set', Id=row['id'], GroupId=group['id'], Name=row['name'],
-                          Description=row['description'], TextureLarge=texture, TextureSmall=texture,
+                          Description=moment_description(row, content.moments.values()),
+                          TextureLarge=texture, TextureSmall=texture,
                           UnlockCriteriaInitialState=2, UnlockCriteriaType=0, NumGames=len(row['moment_ids']),
                           UnlockCriteriaDesc='', UnlockCriteriaDetail='{}', TimeText='', EndDate=0)
     else:
@@ -9554,17 +9595,22 @@ def worn_uniform(value, side):
     return cpu_team(FALLBACK_UNIFORM_CLUB)['%s_uniform_id' % side]
 
 
+def team_batting_orders(lineup, dh):
+    if any('lineup_ord' in c for c in lineup + dh):       # a saved squad: its own batting order and positions
+        order = sorted(lineup + dh, key=lambda c: c.get('lineup_ord', 0))
+    else:
+        order = sorted(lineup + dh, key=lambda c: -(c.get('contact_right', 0) + c.get('power_right', 0)))
+    order_nodh = [c for c in order if c not in dh]
+    return order, order_nodh
+
+
 def team_reply(squad, team, captains=None, *, parallels=None, equipment=None, allow_empty=False):
     lineup, dh, bench, starters, relief = squad
     boosts = captain_boosts(captains)
     picked = captain_ids(captains)
     if not team or (not lineup and not allow_empty):
         return None
-    if any('lineup_ord' in c for c in lineup + dh):       # a saved squad: its own batting order and positions
-        order = sorted(lineup + dh, key=lambda c: c.get('lineup_ord', 0))
-    else:
-        order = sorted(lineup + dh, key=lambda c: -(c.get('contact_right', 0) + c.get('power_right', 0)))
-    order_nodh = [c for c in order if c not in dh]
+    order, order_nodh = team_batting_orders(lineup, dh)
     players = []
     team_id = team.get('id', DD_TEAM_ID)
     walkup = (player_art().get('walkup_prefixes', {})
