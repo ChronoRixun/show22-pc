@@ -22,7 +22,7 @@
       "set_id": 522202,
       "team_id": 12211,
       "name": "April Awards: A Swing in the Bronx",
-      "description": "Lead off with Anthony Rizzo in a tied game and hit a Yankees walk-off home run against Boston.",
+      "description": "Lead off with Anthony Rizzo against Boston. Hit a home run before he makes 3 outs.",
       "texture_name": "",
       "user_club": 2,
       "opponent_club": 1,
@@ -38,7 +38,7 @@
       "set_id": 522301,
       "team_id": 12310,
       "name": "First Swing in the Bronx",
-      "description": "Lead off with Babe Ruth and hit a walk-off home run against Boston.",
+      "description": "Lead off with Babe Ruth against Boston. Hit a home run before he makes 3 outs.",
       "texture_name": "",
       "user_club": 2,
       "opponent_club": 1,
@@ -85,8 +85,8 @@
       "group_id": 522300,
       "set_id": 522301,
       "team_id": 12313,
-      "name": "A Chance to End It",
-      "description": "Lead off with Babe Ruth in a tied game and hit a walk-off home run against Detroit.",
+      "name": "Power Against Detroit",
+      "description": "Lead off with Babe Ruth against Detroit. Hit a home run before he makes 3 outs.",
       "texture_name": "",
       "user_club": 2,
       "opponent_club": 7,
@@ -131,10 +131,10 @@
     },
     {
       "id": 522211,
-      "inning": 9,
+      "inning": 1,
       "inning_is_top": false,
-      "user_runs": 2,
-      "cpu_runs": 2,
+      "user_runs": 0,
+      "cpu_runs": 0,
       "outs": 0,
       "balls": 0,
       "strikes": 0,
@@ -146,10 +146,10 @@
     },
     {
       "id": 522310,
-      "inning": 9,
+      "inning": 1,
       "inning_is_top": false,
-      "user_runs": 2,
-      "cpu_runs": 2,
+      "user_runs": 0,
+      "cpu_runs": 0,
       "outs": 0,
       "balls": 0,
       "strikes": 0,
@@ -191,10 +191,10 @@
     },
     {
       "id": 522313,
-      "inning": 9,
+      "inning": 1,
       "inning_is_top": false,
-      "user_runs": 3,
-      "cpu_runs": 3,
+      "user_runs": 0,
+      "cpu_runs": 0,
       "outs": 0,
       "balls": 0,
       "strikes": 0,
@@ -236,7 +236,7 @@
         {
           "id": 522202,
           "name": "Monthly Awards",
-          "description": "Break a tie in the Bronx.",
+          "description": "Hit a home run in the Bronx.",
           "texture_name": ""
         }
       ]
@@ -251,7 +251,7 @@
           "id": 522301,
           "name": "Babe Ruth Starter Moments",
           "texture_name": "",
-          "description": "Hit and rally with Babe Ruth in five ninth-inning challenges."
+          "description": "Hit and rally with Babe Ruth in five Yankees challenges."
         }
       ]
     }

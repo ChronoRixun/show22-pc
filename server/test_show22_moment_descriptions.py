@@ -9,14 +9,14 @@ import xml.etree.ElementTree as ET
 import olserver
 
 
-# Freeze the r8 text independently of the active content.
+# Check the authored text independently of the active content.
 ORIGINAL = {
     522210: 'Start the ninth with Tylor Megill and a one-run Mets lead. Strike out two Nationals before a run scores.',
-    522211: 'Lead off with Anthony Rizzo in a tied game and hit a Yankees walk-off home run against Boston.',
-    522310: 'Lead off with Babe Ruth and hit a walk-off home run against Boston.',
+    522211: 'Lead off with Anthony Rizzo against Boston. Hit a home run before he makes 3 outs.',
+    522310: 'Lead off with Babe Ruth against Boston. Hit a home run before he makes 3 outs.',
     522311: 'Babe Ruth leads off with two on. Score twice to beat Baltimore.',
     522312: 'Lead off with Babe Ruth and bring home both runners to beat Cleveland.',
-    522313: 'Lead off with Babe Ruth in a tied game and hit a walk-off home run against Detroit.',
+    522313: 'Lead off with Babe Ruth against Detroit. Hit a home run before he makes 3 outs.',
     522314: 'Babe Ruth leads off with one out and runners at the corners. Score two runs against Chicago.',
 }
 
@@ -75,4 +75,4 @@ class MomentDescriptions(unittest.TestCase):
         self.assertEqual({mid: text.encode() for mid, text in rows.items()},
                          {mid: text.encode() for mid, text in ORIGINAL.items()})
         self.assertEqual(group, 'Five short scenarios featuring Babe Ruth and the Yankees.')
-        self.assertEqual(subset, 'Hit and rally with Babe Ruth in five ninth-inning challenges.')
+        self.assertEqual(subset, 'Hit and rally with Babe Ruth in five Yankees challenges.')

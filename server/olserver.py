@@ -1658,7 +1658,7 @@ def validate_moment_content(content, invalid, *, browser=False, require_run_crit
             or any(not isinstance(rows, list) or not rows for rows in content.values())):
         raise invalid(f'moments.json needs nonempty {", ".join(sorted(keys))} lists')
     situations = {}
-    bounds = {'inning': (9, 9), 'user_runs': (0, 98), 'cpu_runs': (1, 99),
+    bounds = {'inning': (1 if authored_players else 9, 9), 'user_runs': (0, 98), 'cpu_runs': (1, 99),
               'outs': (0, 2), 'balls': (0, 3), 'strikes': (0, 2)}
     for row in content['situations']:
         fields = {'id', 'base_runners', *bounds}
@@ -1705,6 +1705,14 @@ def validate_moment_content(content, invalid, *, browser=False, require_run_crit
             raise invalid('moments.json moment objective is unsupported')
         if require_run_criteria and objective == 'walk_off':
             raise invalid('moments.json needs walk_off_runs for a walk-off objective')
+        featured_homer = objective == 'home_run' and row.get('player_item_id')
+        if featured_homer:
+            if (situation['inning'] != 1 or situation['user_runs'] or situation['cpu_runs']
+                    or situation['outs'] or situation['balls'] or situation['strikes']
+                    or situation['base_runners'] != [-1, -1, -1]):
+                raise invalid('moments.json featured home runs must lead off a scoreless first inning')
+        elif situation['inning'] != 9:
+            raise invalid('moments.json other objectives must start in the ninth inning')
         top = situation.get('inning_is_top', False)
         lead = situation['user_runs'] - situation['cpu_runs']
         if ((top, lead) != {'walk_off': (False, -1), 'walk_off_runs': (False, -1),
@@ -6600,12 +6608,12 @@ def program_moment_definition(parent, moment, situation, *, order=0):
         # order slot (0xb74a76), so slot zero follows the leadoff hitter with either roster.
         user_team.update(isPlayerLock=True, PlayerLocation=0, Player=0,
                          isBaserunningOn=False, isFieldingOn=False)
+    # Use outs for the locked hitter because plate_appearances counts both teams' turns (seen 2026-12-30).
     options = singles_options(opponent, user_team, situation['id'], outs, moment['difficulty'],
                               situation['base_runners'], stadium=user_club)
     mode, field, target = MOMENT_OBJECTIVES[objective]
-    # A batting Moment ends after its length (DurationData, shown as "LENGTH: 3 OUTS"). Sent as a losing rule too,
-    # the game listed it as a second goal, "Reach 3 OUTS" (tour 5, 12-22), which reads as if outs were wanted.
-    # The checklist shows the limit alongside the goal. One run still triggers the loss.
+    # DurationData supplies the batting limit. A separate losing rule appears as another goal.
+    # In the pitching Moment one run still triggers the loss.
     losing = (showdown_blue_criteria('RUNS', 1, mode='pitching', pre='Allow fewer than ', post=' run')
               if mode == 'pitching' else json.dumps(dict(stat_binder=0, stat_conditions=[])))
     mini_node(parent, 'SinglesMission', Id=moment['id'], GroupId=moment['group_id'], SetsId=moment['set_id'],
