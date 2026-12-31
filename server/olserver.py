@@ -6593,10 +6593,15 @@ def program_moment_definition(parent, moment, situation, *, order=0):
     outs = 3 - situation['outs']
     opponent = moment['opponent_club']
     user_club = moment['user_club']
-    options = singles_options(opponent, {'TeamType': 'custom_team', 'TeamId': moment['team_id']},
-                              situation['id'], outs, moment['difficulty'], situation['base_runners'],
-                              stadium=user_club)
     objective = moment.get('objective', 'walk_off')
+    user_team = {'TeamType': 'custom_team', 'TeamId': moment['team_id']}
+    if objective == 'home_run' and moment.get('player_item_id'):
+        # Show 22 reads the lock from UsersTeamData (0x1672cd6). Location 0 selects a batting
+        # order slot (0xb74a76), so slot zero follows the leadoff hitter with either roster.
+        user_team.update(isPlayerLock=True, PlayerLocation=0, Player=0,
+                         isBaserunningOn=False, isFieldingOn=False)
+    options = singles_options(opponent, user_team, situation['id'], outs, moment['difficulty'],
+                              situation['base_runners'], stadium=user_club)
     mode, field, target = MOMENT_OBJECTIVES[objective]
     # A batting Moment ends after its length (DurationData, shown as "LENGTH: 3 OUTS"). Sent as a losing rule too,
     # the game listed it as a second goal, "Reach 3 OUTS" (tour 5, 12-22), which reads as if outs were wanted.
