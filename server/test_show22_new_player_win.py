@@ -85,6 +85,16 @@ class Show22NewPlayerWin(unittest.TestCase):
             self.assertIn(lead.get('name'), row.get('Description'))
             self.assertIn('before he makes 3 outs', row.get('Description'))
 
+    def test_protect_the_lead_uses_disc_megill_in_the_closer_slot(self):
+        reply = self.ask('singles_mission.view_teams', team_ids=12210)
+        players = reply.findall('arena_players/arena_player')
+        closer, = (p for p in players if p.get('pitching_role') == '2')
+        self.assertEqual((closer.get('item_id'), closer.get('role'), closer.get('pitching_position')),
+                         ('1017981', '2', '0'))
+        self.assertEqual(len([p for p in players if p.get('pitching_role') == '1']), 5)
+        self.assertEqual(len({p.get('roster_player_id') for p in players}), 26)
+        self.assertEqual(self.run_['card_by_id'](1017981)['display_position'], 'SP')
+
     def test_ruth_card_is_absent(self):
         self.assertIsNone(self.run_['card_by_id'](RUTH_CARD))
         self.assertNotIn(RUTH_CARD, {card['item_id'] for card in self.run_['all_cards']()})

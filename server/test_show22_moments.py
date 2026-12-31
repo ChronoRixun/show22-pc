@@ -134,7 +134,10 @@ class Show22Moments(unittest.TestCase):
                 card, = (player for player in players
                          if player.get('item_id') == str(self.content.moments[mid]['player_item_id']))
                 if mid == TOPPS_NOW:
-                    self.assertEqual((card.get('pitching_role'), card.get('pitching_position')), ('1', '0'))
+                    self.assertEqual((card.get('role'), card.get('pitching_role'), card.get('pitching_position')),
+                                     ('2', '2', '0'))
+                    self.assertEqual(len([p for p in players if p.get('pitching_role') == '1']), 5)
+                    self.assertEqual(len({p.get('roster_player_id') for p in players}), 26)
                 else:
                     self.assertEqual(card.get('rwdh_ord'), '0')
 

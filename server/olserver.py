@@ -6452,7 +6452,8 @@ def showdown_lineup(run):
     return mini_xml(response)
 
 
-def singles_options(opponent, user_team, situation_id, outs, difficulty_name, bases=None, *, stadium=None):
+def singles_options(opponent, user_team, situation_id, outs, difficulty_name, bases=None, *, stadium=None,
+                    user_closer=False):
     # 0xae2699–0xae2bc9 immediately dereferences several of these lookups.
     # 0xae27e9 to 0xae2910 maps JSON strings '0' through '4' to native values 4 through 8.
     difficulty = str(SHOWDOWN_DIFFICULTIES.index(difficulty_name))
@@ -6466,8 +6467,8 @@ def singles_options(opponent, user_team, situation_id, outs, difficulty_name, ba
                   UsersTeamData=dict(**user_team, allowLineupEditing=False),  # Required at 0xae3433.
                   StartingSituationData=dict(situationId=situation_id, userCurrentBatter=0,
                                              cpuCurrentBatter=0, cpuCurrentPitcher=0,
-                                             userCurrentPitcher=0, cpuCurrentPitcherIsStarter=True,
-                                             userCurrentPitcherIsStarter=True),
+                                             userCurrentPitcher=7 if user_closer else 0, cpuCurrentPitcherIsStarter=True,
+                                             userCurrentPitcherIsStarter=not user_closer),
                   DurationData=dict(Type='outs', Value=outs))
     if bases is not None:
         option['StartingSituationData'].update(zip(('firstBase', 'secondBase', 'thirdBase'), bases))
@@ -6610,7 +6611,7 @@ def program_moment_definition(parent, moment, situation, *, order=0):
                          isBaserunningOn=False, isFieldingOn=False)
     # Use outs for the locked hitter because plate_appearances counts both teams' turns (seen 2026-12-30).
     options = singles_options(opponent, user_team, situation['id'], outs, moment['difficulty'],
-                              situation['base_runners'], stadium=user_club)
+                              situation['base_runners'], stadium=user_club, user_closer=moment['id'] == 522210)
     mode, field, target = MOMENT_OBJECTIVES[objective]
     # DurationData supplies the batting limit. A separate losing rule appears as another goal.
     # In the pitching Moment one run still triggers the loss.
@@ -6696,6 +6697,10 @@ def program_moment_launch(moment):
     squad = program_moment_squad(moment)
     if squad is None:
         return envelope(status=1, message='The local Moment needs its featured player card.'), 'refused'
+    if moment['id'] == 522210 and squad and squad[3]:
+        # Bullpen slot 7 selects the closer (0xb74fea). Give the featured arm a relief role
+        # for this game so the prior innings can be credited to a starter (0x10b7e28).
+        squad = cpu_squad(club, featured=dict(squad[3][0], display_position='CP'))
     if tuple(map(len, squad)) != (8, 1, 4, 5, 8):
         return envelope(status=1, message='The local Moment roster needs 26 players.'), 'refused'
     team = dict(cpu_team(club), id=moment['team_id'])

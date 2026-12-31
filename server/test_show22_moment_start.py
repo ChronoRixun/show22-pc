@@ -9,6 +9,25 @@ import olserver
 
 
 class MomentStart(unittest.TestCase):
+    def test_only_protect_the_lead_starts_with_the_closer(self):
+        ids = {522210, 522211, 522310, 522311, 522312, 522313, 522314}
+        for method, query in (
+            ('view_missions_by_ids', {'moment_ids': ','.join(map(str, sorted(ids)))}),
+            ('view_missions', {'set_ids': '522201,522202,522301'}),
+        ):
+            body, _ = Context().run(olserver.program_moment_reply, 'singles_mission.' + method, json.dumps(query))
+            rows = ET.fromstring(body).findall('.//SinglesMission')
+            self.assertEqual({int(r.get('Id')) for r in rows}, ids)
+            for row in rows:
+                mid = int(row.get('Id'))
+                option, = json.loads(row.get('PerGameOptions'))['OptionsList']
+                start = option['StartingSituationData']
+                with self.subTest(method=method, moment=mid):
+                    self.assertIs(start['userCurrentPitcherIsStarter'], mid != 522210)
+                    self.assertEqual(start['userCurrentPitcher'], 7 if mid == 522210 else 0)
+                    self.assertIs(start['cpuCurrentPitcherIsStarter'], True)
+                    self.assertEqual(start['cpuCurrentPitcher'], 0)
+
     def test_protect_the_lead_has_room_for_a_non_strikeout(self):
         ctx = Context()
         text, _ = ctx.run(olserver.program_moment_reply, 'singles_mission.view_missions_by_ids',
