@@ -34,7 +34,7 @@ def scratch_profile(test):
 
 
 def profile():
-    data = (EVIDENCE / 'owen-save-r8-1230.json').read_bytes()
+    data = (EVIDENCE / 'player-save-r8.json').read_bytes()
     if hashlib.sha256(data).hexdigest() != FINAL_SAVE_SHA256:
         raise ValueError('Expected the final Rampage r8 save.')
     return json.loads(data)

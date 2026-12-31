@@ -1,6 +1,6 @@
 """DD GAME SUMMARY: the label prints created_at as it comes (FRONTEND 0x3e2854).
 
-PC B 12-28: r6 sent Unix seconds, the page read 'Play vs. CPU   1798441680   ScoutLocal VS CPU'."""
+A test run on 12-28: r6 sent Unix seconds, the page read 'Play vs. CPU   1798441680   ScoutLocal VS CPU'."""
 
 import unittest
 import xml.etree.ElementTree as ET

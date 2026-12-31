@@ -1,4 +1,4 @@
-"""A NEW player: an install WITHOUT the special-card import (warm-up 12-28, T:/Projects/show22/warmup-1228/log.md).
+"""A NEW player: an install WITHOUT the special-card import (warm-up run 12-28).
 
 Every other Show 22 mode test imports the saved card pages first (test_show22_cards.installed_server), so none of
 them saw this player."""

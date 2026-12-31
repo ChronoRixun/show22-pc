@@ -41,7 +41,7 @@ index 0000000..451a79d
 +/* One March to October record, signed in or not (Show 22, CUSA29733).
 + * The game names its record /download0/10_<number>_0 and _1. Signed out the number is 0; signed in it is the account
 + * number. A campaign begun signed out is not in the signed-in record, and the game marks it "can not be authenticated by
-+ * this console" for good: no Bonus XP any more (seen on PC B 12-26). Every public version so far plays signed out, so
++ * this console" for good: no Bonus XP any more (seen in a test on 12-26). Every public version so far plays signed out, so
 + * everybody's record has the 0 name. Signed in, the record is opened under that name too: 10_<number>_0/_1 with any
 + * number other than 0 becomes 10_0_0/_1. Only the name changes; the record does not hold the number (checked in 14
 + * folders, 12-26). Every other numbered file keeps its own name, above all GRANT_ (XP earned signed out must not go to
