@@ -1,25 +1,27 @@
 # MLB The Show 22 on PC
 
-**0.1.2 tech demo.** Play offline Exhibition in MLB The Show 22 (PS4, CUSA29733, version 1.00) on Windows PC. Diamond Dynasty is next.
+Play MLB The Show 22 (PS4, CUSA29733, version 1.00) on Windows PC. **Stable** offers offline Exhibition. **Beta** adds Diamond Dynasty against the computer.
 
 The game runs on the native PS4 runtime used by Show 20 and Show 21, with a Vulkan renderer. This repository contains the engine patches, scripts and port notes. Game files are neither included nor provided.
 
 ## Set up with the launcher
 
 1. Have your own legally obtained disc dump of MLB The Show 22 for PS4, title ID `CUSA29733`, base version 1.00, unpacked to a folder.
-2. In a version of [The Show PC Launcher](https://github.com/ChronoRixun/show-pc-launcher) that offers Show 22, open the Show 22 tile and use folder setup. Select the folder containing `eboot.bin`, `PS4/`, `sce_module/` and `sce_sys/`.
-3. Finish setup, start the game from the launcher, and choose **Play Now → Exhibition**.
+2. In a version of [The Show PC Launcher](https://github.com/ChronoRixun/show-pc-launcher) that offers Show 22, open the Show 22 tile and choose **Set up**. Select the folder containing `eboot.bin`, `PS4/`, `sce_module/` and `sce_sys/`.
+3. If the game page offers **Download engine and server**, choose it. If the files are already downloaded, choose **Install engine and server**.
 
-The launcher set (0.1.0 to 0.1.2) includes the local server part from [show20-pc](https://github.com/ChronoRixun/show20-pc)
-(the shared Diamond Dynasty server scripts). Show 22 does not use it: the game runs offline.
-Press **OK** when the main menu shows "NETWORK ERROR: The Online features of MLB The Show are disabled".
+**Stable.** Choose **Play**. If the main menu shows a network error, press **OK**. Choose **Play Now > Exhibition**.
+
+**Beta.** For Diamond Dynasty, update the launcher to the latest beta. In **Settings > Launcher**, set **Update channel** to **Beta**. Choose **Check for updates**, then **Update** and **Restart now** when offered.
+
+On the Show 22 page, open **Manage updates**, select **Beta** and choose **Check for updates**. Choose **Download**, then **Update engine and server**. Press **Play** and open **Diamond Dynasty**.
 
 ## Known limits
 
-- Offline Exhibition is the only mode in this demo. Diamond Dynasty and online play are unavailable.
+- Both channels are for solo play.
 - The first run compiles shaders, so the first loads take longer.
 - 0.1.0 was tested with complete CPU-vs-CPU Exhibition games, from an empty and from a filled shader cache, on two PCs: AMD Ryzen 7 5700X with an NVIDIA GeForce RTX 5070 12 GB, and Intel Core i7-14700F with an NVIDIA GeForce RTX 5060 Ti 8 GB (median 51–60 FPS at 1280x720). 0.1.1 was tested on the RTX 5070 PC with a two-inning CPU-vs-CPU game and an 11-minute game on the GTX 10 shader path, forced on that card. 0.1.2 was tested on the RTX 5060 Ti PC with four one-inning CPU-vs-CPU games, 0.1.2 and 0.1.1 in turn, and a three-inning game of about 33 minutes. Other GPUs, including real GTX 10 cards, are untested.
-- Game updates beyond 1.00 are unsupported.
+- Play runs the base game (1.00).
 
 ## Build the engine
 
